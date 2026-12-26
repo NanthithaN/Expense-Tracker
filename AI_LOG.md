@@ -206,3 +206,28 @@ AI configured the PostgreSQL database connection to use port 5432, but another P
 - **What developer requested:** Update `scripts/seed_expenses.sql` to match the full hierarchy: `Food`, `Travel`, `Office`, `Utilities`, `Software & IT Subscriptions`, `Hardware & IT Infrastructure`, `Employee Welfare`, and `Office Rent & Maintenance` with all 26 sub-categories.
 - **What was changed:** Rewrote `scripts/seed_expenses.sql` using PostgreSQL arrays to cleanly insert 100,000 approved expenses across all 26 sub-categories over the past 2 years, assigning `owner_id` to each main category's assigned user.
 - **How the correction was verified:** Verified array indexing (`1 + (gs % 26)` covers all 26 entries) and `NOT NULL` column compliance.
+
+## 21. Lower Seed Expense Amounts to Keep Savings Positive
+- **What developer requested:** Keep all 100,000 seeded rows across 2 years, but reduce each expense amount so total savings do not go negative.
+- **What was changed:** Updated the amount formula in `scripts/seed_expenses.sql` from ₹50–₹5,000 to ₹1.00–₹19.99 per row (average ~₹10.50).
+- **How the correction was verified:** Verified the formula stays strictly positive with 2 decimal places (`NUMERIC(12,2)`).
+
+## 22. Tune Seed Amounts to ~₹85 Lakh per Month (100,000 Rows Over 2 Years)
+- **What developer requested:** Target ~₹85 lakh per month across 2 years (24 months) while keeping 100,000 rows.
+- **What was changed:** Updated the amount formula in `scripts/seed_expenses.sql` to `ROUND((500.00 + ((gs * 37) % 3080) + ((gs % 100) / 100.0))::NUMERIC, 2)` (range ₹500.00–₹3,580.99, average ~₹2,040/row → ~₹85 lakh/month).
+- **How the correction was verified:** Checked arithmetic (`100,000 / 24 ≈ 4,167 rows/month × ₹2,040 ≈ ₹85 lakh/month`).
+
+## 23. Interactive Hover Tooltip on Dashboard Pie Chart
+- **What developer requested:** Show the category (Admin) or sub-category (User) name when hovering over a slice of the dashboard pie chart.
+- **What was changed:** Added hover state, centered floating tooltip (`.pie-tooltip`), native SVG `<title>`, and slice highlight/dimming to `CategoryPieChart.jsx` and `index.css`.
+- **How the correction was verified:** Reviewed hover handlers and tooltip rendering for both slice and legend hover.
+
+## 24. Fix Category Filter on Expenses Page to Include Sub-Categories
+- **What went wrong:** Selecting a main category (e.g., `Food`, `Travel`) in the Expenses filter returned no matching expenses because seeded and rule-matched expenses are stored on sub-categories (`Breakfast`, `Cab`, etc.), and the query only checked `e.category.id = :categoryId`.
+- **What was changed:** Updated `findCursorPage` and `findCursorPageGlobal` in `ExpenseRepository.java` to check `e.category.id = :categoryId OR e.category.parent.id = :categoryId`, so filtering by either a main category or a sub-category works individually and combined with `fromDate`, `toDate`, and `userName`.
+- **How the correction was verified:** Reviewed both JPQL queries and all four optional filter predicates.
+
+## 25. Admin Approval Status Filter on Expenses Page
+- **What developer requested:** Add an approval status filter (`Unapproved Only` / `Approved Only` / `All`) on the Admin Expenses page for quickly finding unapproved expenses.
+- **What was changed:** Added optional `approved` (`Boolean`) filter parameter to `ExpenseRepository.findCursorPageGlobal()`, `ExpenseService.list()`, `ExpenseController.list()`, `apiClient.listExpenses()`, and a Status dropdown in `ExpensesPage.jsx` (Admin only).
+- **How the correction was verified:** Reviewed JPQL null-safe predicate `(:approved IS NULL OR e.approved = :approved)` and frontend query parameter wiring.

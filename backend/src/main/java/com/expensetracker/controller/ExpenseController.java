@@ -41,12 +41,13 @@ public class ExpenseController {
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate toDate,
             @RequestParam(required = false) Long categoryId,
             @RequestParam(required = false) String userName,
+            @RequestParam(required = false) Boolean approved,
             @RequestParam(required = false) String cursor,
             @RequestParam(required = false) Integer size
     ) {
         boolean isAdmin = principal.getRole() == Role.ADMIN;
         return ResponseEntity.ok(expenseService.list(
-                principal.getId(), isAdmin, fromDate, toDate, categoryId, userName, cursor, size
+                principal.getId(), isAdmin, fromDate, toDate, categoryId, userName, isAdmin ? approved : null, cursor, size
         ));
     }
 

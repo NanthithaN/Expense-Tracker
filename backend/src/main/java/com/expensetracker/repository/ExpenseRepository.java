@@ -27,7 +27,7 @@ public interface ExpenseRepository extends JpaRepository<Expense, Long> {
             WHERE e.owner.id = :ownerId
               AND (CAST(:fromDate AS LocalDate) IS NULL OR e.spentOn >= :fromDate)
               AND (CAST(:toDate AS LocalDate) IS NULL OR e.spentOn <= :toDate)
-              AND (:categoryId IS NULL OR e.category.id = :categoryId)
+              AND (:categoryId IS NULL OR e.category.id = :categoryId OR e.category.parent.id = :categoryId)
               AND (CAST(:cursorDate AS LocalDate) IS NULL OR e.spentOn < :cursorDate OR (e.spentOn = :cursorDate AND e.id < :cursorId))
             ORDER BY e.spentOn DESC, e.id DESC
             """)
@@ -104,8 +104,9 @@ public interface ExpenseRepository extends JpaRepository<Expense, Long> {
             JOIN FETCH e.owner
             WHERE (CAST(:fromDate AS LocalDate) IS NULL OR e.spentOn >= :fromDate)
               AND (CAST(:toDate AS LocalDate) IS NULL OR e.spentOn <= :toDate)
-              AND (:categoryId IS NULL OR e.category.id = :categoryId)
+              AND (:categoryId IS NULL OR e.category.id = :categoryId OR e.category.parent.id = :categoryId)
               AND (CAST(:userName AS String) IS NULL OR LOWER(e.owner.name) LIKE LOWER(CONCAT('%', CAST(:userName AS String), '%')))
+              AND (:approved IS NULL OR e.approved = :approved)
               AND (CAST(:cursorDate AS LocalDate) IS NULL OR e.spentOn < :cursorDate OR (e.spentOn = :cursorDate AND e.id < :cursorId))
             ORDER BY e.spentOn DESC, e.id DESC
             """)
@@ -114,6 +115,7 @@ public interface ExpenseRepository extends JpaRepository<Expense, Long> {
             @Param("toDate") LocalDate toDate,
             @Param("categoryId") Long categoryId,
             @Param("userName") String userName,
+            @Param("approved") Boolean approved,
             @Param("cursorDate") LocalDate cursorDate,
             @Param("cursorId") Long cursorId,
             Pageable pageable

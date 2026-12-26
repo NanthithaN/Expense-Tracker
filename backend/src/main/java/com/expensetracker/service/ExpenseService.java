@@ -113,6 +113,7 @@ public class ExpenseService {
             LocalDate toDate,
             Long categoryId,
             String userName,
+            Boolean approved,
             String cursor,
             Integer size
     ) {
@@ -132,7 +133,7 @@ public class ExpenseService {
         String normalizedUserName = (userName == null || userName.isBlank()) ? null : userName.trim();
         List<Expense> results = isAdmin
                 ? expenseRepository.findCursorPageGlobal(
-                        fromDate, toDate, categoryId, normalizedUserName, cursorDate, cursorId, PageRequest.of(0, pageSize + 1)
+                        fromDate, toDate, categoryId, normalizedUserName, approved, cursorDate, cursorId, PageRequest.of(0, pageSize + 1)
                 )
                 : expenseRepository.findCursorPage(
                         ownerId, fromDate, toDate, categoryId, cursorDate, cursorId, PageRequest.of(0, pageSize + 1)

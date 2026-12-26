@@ -191,7 +191,7 @@ BEGIN
     SELECT
         sub_owners[1 + (gs % 26)],
         sub_descs[1 + (gs % 26)] || gs,
-        ROUND((50 + ((gs * 37) % 4950) + ((gs % 100) / 100.0))::NUMERIC, 2),
+        ROUND((500.00 + ((gs * 37) % 3080) + ((gs % 100) / 100.0))::NUMERIC, 2),
         'INR',
         (CURRENT_DATE - ((gs % 730))::INT),
         sub_ids[1 + (gs % 26)],

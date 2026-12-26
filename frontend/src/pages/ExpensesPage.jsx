@@ -16,6 +16,7 @@ export default function ExpensesPage() {
   const [toDate, setToDate] = useState('');
   const [categoryId, setCategoryId] = useState('');
   const [userName, setUserName] = useState('');
+  const [approved, setApproved] = useState('');
   const [cursor, setCursor] = useState(null);
   const [nextCursor, setNextCursor] = useState(null);
   const [hasNext, setHasNext] = useState(false);
@@ -32,6 +33,7 @@ export default function ExpensesPage() {
           toDate,
           categoryId: isAdmin ? categoryId : '',
           userName: isAdmin ? userName : '',
+          approved: isAdmin ? approved : '',
           cursor: targetCursor,
         }),
         apiClient.listCategories(),
@@ -49,7 +51,7 @@ export default function ExpensesPage() {
 
   useEffect(() => {
     load(cursor);
-  }, [fromDate, toDate, categoryId, userName, cursor]);
+  }, [fromDate, toDate, categoryId, userName, approved, cursor]);
 
   const handleDelete = async (id) => {
     // Optimistic UI update with rollback on API failure
@@ -107,6 +109,14 @@ export default function ExpensesPage() {
                 value={userName}
                 onChange={(e) => { setCursor(null); setUserName(e.target.value); }}
               />
+            </div>
+            <div className="field">
+              <label>Status</label>
+              <select value={approved} onChange={(e) => { setCursor(null); setApproved(e.target.value); }}>
+                <option value="">All Statuses</option>
+                <option value="false">Unapproved Only</option>
+                <option value="true">Approved Only</option>
+              </select>
             </div>
           </>
         )}
