@@ -1,0 +1,253 @@
+{
+  "info": {
+    "name": "Expense Tracker & Summary API",
+    "description": "Complete Postman collection for Expense Tracker & Summary backend.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:8080" },
+    { "key": "token", "value": "" }
+  ],
+  "auth": {
+    "type": "bearer",
+    "bearer": [{ "key": "token", "value": "{{token}}", "type": "string" }]
+  },
+  "item": [
+    {
+      "name": "Health & Auth",
+      "item": [
+        {
+          "name": "Health Check (Public)",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "GET",
+            "url": "{{baseUrl}}/actuator/health"
+          }
+        },
+        {
+          "name": "Login (Admin)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const res = pm.response.json();",
+                  "if (res.token) { pm.collectionVariables.set('token', res.token); }"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"admin@gmail.com\",\n  \"password\": \"admin@123\"\n}"
+            },
+            "url": "{{baseUrl}}/api/auth/login"
+          }
+        },
+        {
+          "name": "Register User",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"John Doe\",\n  \"email\": \"john@example.com\",\n  \"password\": \"pass@123\"\n}"
+            },
+            "url": "{{baseUrl}}/api/auth/register"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Dashboard",
+      "item": [
+        {
+          "name": "Get Dashboard",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/dashboard?fromDate=2026-12-01&toDate=2026-12-26"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Expenses",
+      "item": [
+        {
+          "name": "Create Expense",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"description\": \"Uber to airport\",\n  \"amount\": 450.50,\n  \"spentOn\": \"2026-12-25\",\n  \"categoryId\": null\n}"
+            },
+            "url": "{{baseUrl}}/api/expenses"
+          }
+        },
+        {
+          "name": "List Expenses (Paginated & Filtered)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/expenses?fromDate=2026-12-01&toDate=2026-12-26&categoryId=&userName=&size=20"
+          }
+        },
+        {
+          "name": "Get Expense by ID",
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/expenses/1" }
+        },
+        {
+          "name": "Update Expense",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"description\": \"Uber to airport updated\",\n  \"amount\": 500.00,\n  \"spentOn\": \"2026-12-25\",\n  \"categoryId\": 1\n}"
+            },
+            "url": "{{baseUrl}}/api/expenses/1"
+          }
+        },
+        {
+          "name": "Approve / Unapprove Expense (Admin)",
+          "request": {
+            "method": "PUT",
+            "url": "{{baseUrl}}/api/expenses/1/approve?approved=true"
+          }
+        },
+        {
+          "name": "Delete Expense",
+          "request": { "method": "DELETE", "url": "{{baseUrl}}/api/expenses/1" }
+        }
+      ]
+    },
+    {
+      "name": "Categories",
+      "item": [
+        { "name": "List Categories", "request": { "method": "GET", "url": "{{baseUrl}}/api/categories" } },
+        {
+          "name": "Create Category (Admin)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"name\": \"Snacks\",\n  \"color\": \"#22C55E\",\n  \"parentId\": null\n}" },
+            "url": "{{baseUrl}}/api/categories"
+          }
+        },
+        {
+          "name": "Update Category (Admin)",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"name\": \"Snacks & Tea\",\n  \"color\": \"#16A34A\",\n  \"parentId\": null\n}" },
+            "url": "{{baseUrl}}/api/categories/1"
+          }
+        },
+        { "name": "Delete Category (Admin)", "request": { "method": "DELETE", "url": "{{baseUrl}}/api/categories/1" } }
+      ]
+    },
+    {
+      "name": "Rules",
+      "item": [
+        { "name": "List Rules", "request": { "method": "GET", "url": "{{baseUrl}}/api/rules" } },
+        {
+          "name": "Create Rule (Admin)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"keyword\": \"breakfast, dosa, idli\",\n  \"categoryId\": 1,\n  \"active\": true\n}" },
+            "url": "{{baseUrl}}/api/rules"
+          }
+        },
+        {
+          "name": "Update Rule (Admin)",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"keyword\": \"breakfast, dosa, idli, coffee\",\n  \"categoryId\": 1,\n  \"active\": true\n}" },
+            "url": "{{baseUrl}}/api/rules/1"
+          }
+        },
+        { "name": "Delete Rule (Admin)", "request": { "method": "DELETE", "url": "{{baseUrl}}/api/rules/1" } },
+        {
+          "name": "Test Rule",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"description\": \"Swiggy team lunch\",\n  \"keyword\": null\n}" },
+            "url": "{{baseUrl}}/api/rules/test"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Summaries",
+      "item": [
+        {
+          "name": "Request Summary (CSV)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"periodFrom\": \"2026-12-01\",\n  \"periodTo\": \"2026-12-26\",\n  \"delivery\": \"CSV\"\n}" },
+            "url": "{{baseUrl}}/api/summaries"
+          }
+        },
+        {
+          "name": "Request Summary (EMAIL)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"periodFrom\": \"2026-12-01\",\n  \"periodTo\": \"2026-12-26\",\n  \"delivery\": \"EMAIL\"\n}" },
+            "url": "{{baseUrl}}/api/summaries"
+          }
+        },
+        { "name": "List Summaries", "request": { "method": "GET", "url": "{{baseUrl}}/api/summaries" } },
+        { "name": "Get Summary by ID", "request": { "method": "GET", "url": "{{baseUrl}}/api/summaries/1" } },
+        { "name": "Download Summary CSV", "request": { "method": "GET", "url": "{{baseUrl}}/api/summaries/1/download" } }
+      ]
+    },
+    {
+      "name": "Admin",
+      "item": [
+        { "name": "List Users", "request": { "method": "GET", "url": "{{baseUrl}}/api/admin/users" } },
+        {
+          "name": "Create User",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"name\": \"Rose\",\n  \"email\": \"rose@example.com\",\n  \"password\": \"rose@123\",\n  \"role\": \"USER\",\n  \"assignedCategoryId\": 1\n}" },
+            "url": "{{baseUrl}}/api/admin/users"
+          }
+        },
+        {
+          "name": "Update User",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"name\": \"Rose\",\n  \"role\": \"USER\",\n  \"assignedCategoryId\": 1\n}" },
+            "url": "{{baseUrl}}/api/admin/users/2"
+          }
+        },
+        { "name": "Delete User", "request": { "method": "DELETE", "url": "{{baseUrl}}/api/admin/users/2" } },
+        { "name": "Get Total Income", "request": { "method": "GET", "url": "{{baseUrl}}/api/admin/income" } },
+        {
+          "name": "Update Total Income",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"totalIncome\": 100000.00\n}" },
+            "url": "{{baseUrl}}/api/admin/income"
+          }
+        },
+        { "name": "List Admin Jobs", "request": { "method": "GET", "url": "{{baseUrl}}/api/admin/jobs?status=FAILED" } },
+        { "name": "Get Admin Job by ID", "request": { "method": "GET", "url": "{{baseUrl}}/api/admin/jobs/1" } },
+        { "name": "Retry Admin Job", "request": { "method": "POST", "url": "{{baseUrl}}/api/admin/jobs/1/retry" } }
+      ]
+    }
+  ]
+}

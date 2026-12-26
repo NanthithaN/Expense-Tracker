@@ -1,0 +1,15 @@
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5433/expense_tracker
+    username: ${DB_USERNAME:expense_user}
+    password: ${DB_PASSWORD:root}
+  jpa:
+    hibernate:
+      ddl-auto: update
+    show-sql: false
+
+app:
+  jwt:
+    secret: ${JWT_SECRET:change-me-in-env-at-least-32-characters-long}
+  storage:
+    local-dir: ${STORAGE_LOCAL_DIR:./data/summaries}
