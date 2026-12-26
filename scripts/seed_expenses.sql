@@ -187,7 +187,7 @@ BEGIN
     SELECT id INTO sub_id FROM category WHERE owner_id = admin_user_id AND name = 'Water';
     sub_ids := array_append(sub_ids, sub_id); sub_owners := array_append(sub_owners, u_rent_maint); sub_descs := array_append(sub_descs, '[SEED] Drinking water supply #');
 
-    INSERT INTO expense (owner_id, description, amount, currency, spent_on, category_id, set_by, approved, created_at)
+    INSERT INTO expense (owner_id, description, amount, currency, spent_on, category_id, set_by, rule_id, approved, created_at)
     SELECT
         sub_owners[1 + (gs % 26)],
         sub_descs[1 + (gs % 26)] || gs,
@@ -196,6 +196,7 @@ BEGIN
         (CURRENT_DATE - ((gs % 730))::INT),
         sub_ids[1 + (gs % 26)],
         'RULE',
+        (SELECT r.id FROM rule r WHERE r.category_id = sub_ids[1 + (gs % 26)] ORDER BY r.id LIMIT 1),
         TRUE,
         NOW()
     FROM generate_series(1, 100000) AS gs;

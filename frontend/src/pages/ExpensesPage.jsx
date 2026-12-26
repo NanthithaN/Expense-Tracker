@@ -54,25 +54,27 @@ export default function ExpensesPage() {
   }, [fromDate, toDate, categoryId, userName, approved, cursor]);
 
   const handleDelete = async (id) => {
-    // Optimistic UI update with rollback on API failure
-    const previous = items;
-    setItems((curr) => curr.filter((x) => x.id !== id));
     setError('');
     try {
       await apiClient.deleteExpense(id);
+      setItems((curr) => curr.filter((x) => x.id !== id));
     } catch (err) {
-      setItems(previous);
-      setError(`Delete failed (rolled back): ${err.message}`);
+      setError(`Delete failed: ${err.message}`);
     }
   };
 
   const handleToggleApprove = async (expense) => {
+    // Optimistic UI update with rollback ONLY for approval status toggle
+    const previous = items;
+    const nextApproved = !expense.approved;
+    setItems((curr) => curr.map((x) => (x.id === expense.id ? { ...x, approved: nextApproved } : x)));
     setError('');
     try {
-      const updated = await apiClient.toggleExpenseApproval(expense.id, !expense.approved);
+      const updated = await apiClient.toggleExpenseApproval(expense.id, nextApproved);
       setItems((curr) => curr.map((x) => (x.id === expense.id ? updated : x)));
     } catch (err) {
-      setError(err.message);
+      setItems(previous);
+      setError(`Approval update failed (rolled back): ${err.message}`);
     }
   };
 
@@ -146,15 +148,20 @@ export default function ExpensesPage() {
                   <td>{formatInr(e.amount)}</td>
                   <td>
                     <div className="action-btn-group">
-                      {isAdmin && (
-                        <button
-                          className="btn btn-secondary action-btn"
-                          onClick={() => handleToggleApprove(e)}
-                        >
-                          {e.approved ? 'Unapprove' : 'Approve'}
-                        </button>
-                      )}
-                      {(isAdmin || !e.approved) ? (
+                      {isAdmin ? (
+                        <>
+                          <button
+                            className="btn btn-secondary action-btn"
+                            onClick={() => handleToggleApprove(e)}
+                          >
+                            {e.approved ? 'Unapprove' : 'Approve'}
+                          </button>
+                          {!e.approved && (
+                            <Link className="btn btn-secondary action-btn" to={PATHS.EXPENSE_EDIT(e.id)}>Edit</Link>
+                          )}
+                          <button className="btn btn-danger action-btn" onClick={() => handleDelete(e.id)}>Delete</button>
+                        </>
+                      ) : !e.approved ? (
                         <>
                           <Link className="btn btn-secondary action-btn" to={PATHS.EXPENSE_EDIT(e.id)}>Edit</Link>
                           <button className="btn btn-danger action-btn" onClick={() => handleDelete(e.id)}>Delete</button>

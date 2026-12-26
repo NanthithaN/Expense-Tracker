@@ -231,3 +231,20 @@ AI configured the PostgreSQL database connection to use port 5432, but another P
 - **What developer requested:** Add an approval status filter (`Unapproved Only` / `Approved Only` / `All`) on the Admin Expenses page for quickly finding unapproved expenses.
 - **What was changed:** Added optional `approved` (`Boolean`) filter parameter to `ExpenseRepository.findCursorPageGlobal()`, `ExpenseService.list()`, `ExpenseController.list()`, `apiClient.listExpenses()`, and a Status dropdown in `ExpensesPage.jsx` (Admin only).
 - **How the correction was verified:** Reviewed JPQL null-safe predicate `(:approved IS NULL OR e.approved = :approved)` and frontend query parameter wiring.
+
+## 26. Hide Edit for Admin on Approved Expenses, Approval-Only Optimistic Rollback, Seed `rule_id`, and Async Queue Lifecycle
+- **What developer requested:**
+  - Hide the `Edit` button on the Admin side once an expense is approved.
+  - Use optimistic UI updates with rollback **only** for the Approve/Unapprove toggle (not delete).
+  - Populate `rule_id` for seeded expenses instead of `NULL` when `set_by = 'RULE'`.
+  - Stop immediately processing summary jobs on enqueue so the `QUEUED -> PROCESSING -> DONE` lifecycle is visible.
+- **What was changed:**
+  - Updated `ExpensesPage.jsx`: removed optimistic removal from `handleDelete`, added optimistic toggle with rollback to `handleToggleApprove`, and hid `Edit` when `isAdmin && e.approved`.
+  - Updated `SummaryService.enqueue()` to save the job as `QUEUED` and let `SummaryJobWorker` process it asynchronously.
+  - Updated `scripts/seed_expenses.sql` to populate `rule_id` from the matching `rule` row for each sub-category.
+- **How the correction was verified:** Reviewed `ExpensesPage.jsx` handlers, `SummaryService.enqueue()`, and `seed_expenses.sql` column mapping.
+
+## 27. Responsive Mobile Card & Table Overflow Fix
+- **What developer requested:** Fix tables (Expenses, Users, Categories, Rules, Summaries, Admin Jobs) overflowing outside cards on mobile screens so the entire app is responsive on both mobile and desktop.
+- **What was changed:** Added `overflow-x: auto` and `-webkit-overflow-scrolling: touch` to `.card`, set `min-width: 600px` and `white-space: nowrap` on `.table`, and added responsive `@media (max-width: 768px)` rules for `.container`, `.card`, `.dash-date-bar`, `.stat-grid`, `.dash-charts-grid`, `.form-row`, and `.field` in `frontend/src/index.css`.
+- **How the correction was verified:** Reviewed CSS breakpoints and overflow containment on all card-wrapped tables.

@@ -50,10 +50,8 @@ public class SummaryService {
         SummaryJob job = summaryJobRepository.save(
                 new SummaryJob(owner, request.periodFrom(), request.periodTo(), request.delivery())
         );
-        // Process immediately so the user gets their summary report right away
-        summaryJobWorker.processSingleJob(job.getId(), Instant.now());
-        SummaryJob refreshed = summaryJobRepository.findByIdWithOwner(job.getId()).orElse(job);
-        return toResponse(refreshed);
+        // Leave in QUEUED so the scheduled background worker transitions QUEUED -> PROCESSING -> DONE/FAILED
+        return toResponse(job);
     }
 
     @Transactional(readOnly = true)

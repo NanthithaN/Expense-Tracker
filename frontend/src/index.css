@@ -105,6 +105,8 @@ body { margin: 0; background: #0b0f1a; color: #f1f5f9; }
   border-radius: 14px;
   padding: 1.25rem;
   margin-bottom: 1rem;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
 }
 
 .dash-header {
@@ -207,9 +209,21 @@ body { margin: 0; background: #0b0f1a; color: #f1f5f9; }
 .progress-fill { height: 100%; border-radius: 999px; transition: width 0.3s ease; }
 
 .grid { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
-.table { width: 100%; border-collapse: collapse; }
-.table th, .table td { text-align: left; padding: 0.65rem; border-bottom: 1px solid #1f2937; }
+.table { width: 100%; border-collapse: collapse; min-width: 600px; }
+.table th, .table td { text-align: left; padding: 0.65rem; border-bottom: 1px solid #1f2937; white-space: nowrap; }
 .table th { color: #94a3b8; font-weight: 600; font-size: 0.85rem; }
+
+@media (max-width: 768px) {
+  .container { padding: 0 0.75rem; margin: 1rem auto; }
+  .card { padding: 0.9rem; border-radius: 12px; }
+  .dash-date-bar { width: 100%; flex-wrap: wrap; }
+  .dash-date-bar input { flex: 1; min-width: 120px; }
+  .stat-grid { grid-template-columns: 1fr; }
+  .dash-charts-grid { grid-template-columns: 1fr; }
+  .form-row { flex-direction: column; align-items: stretch; }
+  .field { min-width: 100%; }
+  .stat-value { font-size: 1.35rem; }
+}
 
 .btn {
   padding: 0.45rem 0.9rem;
