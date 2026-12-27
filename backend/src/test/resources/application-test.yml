@@ -1,27 +1,18 @@
 spring:
   datasource:
-    url: ${TEST_DB_URL:jdbc:postgresql://localhost:5432/expense_tracker}
-    username: ${TEST_DB_USERNAME:expense_user}
-    password: ${TEST_DB_PASSWORD:expense_pass}
+    url: jdbc:postgresql://localhost:5433/expense_tracker_test
+    username: expense_user
+    password: root
     driver-class-name: org.postgresql.Driver
+
   jpa:
     hibernate:
-      ddl-auto: update
-    show-sql: false
+      ddl-auto: create-drop
+    show-sql: true
+    properties:
+      hibernate:
+        format_sql: true
 
-app:
-  jwt:
-    secret: test-jwt-secret-key-that-is-at-least-32-chars-long
-    expiration-ms: 3600000
-  storage:
-    local-dir: ./target/test-summaries
-  mail:
-    from: test@expensetracker.local
-  worker:
-    enabled: false
-    poll-interval-ms: 60000
-    batch-size: 10
-    lease-seconds: 60
-    max-attempts: 5
-  cors:
-    allowed-origins: http://localhost:5173
+  sql:
+    init:
+      mode: never
