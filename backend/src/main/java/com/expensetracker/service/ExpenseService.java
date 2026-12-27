@@ -94,9 +94,9 @@ public class ExpenseService {
                 category = result.category();
                 matchedRule = result.matchedRule();
                 setBy = CategorySource.RULE;
-            } else if (assigned != null) {
-                // Fallback to the user's main assigned category when no keyword matches
-                category = assigned;
+            } else {
+                // Leave Uncategorized when no sub-category or main-category keyword matches
+                category = null;
                 setBy = CategorySource.USER;
             }
         }
@@ -114,11 +114,17 @@ public class ExpenseService {
             Long categoryId,
             String userName,
             Boolean approved,
+            BigDecimal minAmount,
+            BigDecimal maxAmount,
+            String search,
             String cursor,
             Integer size
     ) {
         if (fromDate != null && toDate != null && fromDate.isAfter(toDate)) {
             throw new BadRequestException("fromDate must be on or before toDate");
+        }
+        if (minAmount != null && maxAmount != null && minAmount.compareTo(maxAmount) > 0) {
+            throw new BadRequestException("minAmount must be less than or equal to maxAmount");
         }
         int pageSize = size == null ? DEFAULT_PAGE_SIZE : Math.min(Math.max(size, 1), MAX_PAGE_SIZE);
 
@@ -131,12 +137,13 @@ public class ExpenseService {
         }
 
         String normalizedUserName = (userName == null || userName.isBlank()) ? null : userName.trim();
+        String normalizedSearch = (search == null || search.isBlank()) ? null : search.trim();
         List<Expense> results = isAdmin
                 ? expenseRepository.findCursorPageGlobal(
-                        fromDate, toDate, categoryId, normalizedUserName, approved, cursorDate, cursorId, PageRequest.of(0, pageSize + 1)
+                        fromDate, toDate, categoryId, normalizedUserName, approved, minAmount, maxAmount, normalizedSearch, cursorDate, cursorId, PageRequest.of(0, pageSize + 1)
                 )
                 : expenseRepository.findCursorPage(
-                        ownerId, fromDate, toDate, categoryId, cursorDate, cursorId, PageRequest.of(0, pageSize + 1)
+                        ownerId, fromDate, toDate, categoryId, minAmount, maxAmount, normalizedSearch, cursorDate, cursorId, PageRequest.of(0, pageSize + 1)
                 );
 
         boolean hasNext = results.size() > pageSize;
@@ -190,9 +197,20 @@ public class ExpenseService {
             expense.setCategory(category);
             expense.setSetBy(CategorySource.USER);
             expense.setRule(null);
+        } else if (expense.getSetBy() == CategorySource.USER && expense.getCategory() != null) {
+            // A category chosen by hand is never changed by rules
         } else {
             List<Rule> activeRules = ruleRepository.findAllActiveWithCategory();
-            CategorizationResult result = categorizationStrategy.match(request.description(), activeRules);
+            List<Rule> subCategoryRules = activeRules.stream()
+                    .filter(r -> r.getCategory().getParent() != null)
+                    .toList();
+            List<Rule> mainCategoryRules = activeRules.stream()
+                    .filter(r -> r.getCategory().getParent() == null)
+                    .toList();
+            CategorizationResult result = categorizationStrategy.match(request.description(), subCategoryRules);
+            if (!result.matched()) {
+                result = categorizationStrategy.match(request.description(), mainCategoryRules);
+            }
             if (result.matched()) {
                 expense.setCategory(result.category());
                 expense.setRule(result.matchedRule());

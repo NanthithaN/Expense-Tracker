@@ -69,13 +69,16 @@ export const apiClient = {
     return request(`/dashboard${qs ? `?${qs}` : ''}`);
   },
 
-  listExpenses: ({ fromDate, toDate, categoryId, userName, approved, cursor, size = 20 } = {}) => {
+  listExpenses: ({ fromDate, toDate, categoryId, userName, approved, minAmount, maxAmount, search, cursor, size = 20 } = {}) => {
     const params = new URLSearchParams();
     if (fromDate) params.set('fromDate', fromDate);
     if (toDate) params.set('toDate', toDate);
     if (categoryId) params.set('categoryId', categoryId);
     if (userName) params.set('userName', userName);
     if (approved !== '' && approved !== undefined && approved !== null) params.set('approved', String(approved));
+    if (minAmount !== '' && minAmount !== undefined && minAmount !== null) params.set('minAmount', String(minAmount));
+    if (maxAmount !== '' && maxAmount !== undefined && maxAmount !== null) params.set('maxAmount', String(maxAmount));
+    if (search) params.set('search', search);
     if (cursor) params.set('cursor', cursor);
     if (size) params.set('size', String(size));
     return request(`/expenses?${params.toString()}`);

@@ -9,10 +9,14 @@ export default function AdminUsersPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [assignedCategoryId, setAssignedCategoryId] = useState('');
+  const [filterPending, setFilterPending] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
   const mainCategories = categories.filter((c) => !c.parentId);
+  const displayedUsers = filterPending
+    ? users.filter((u) => u.role === 'USER' && !u.assignedCategoryId)
+    : users;
 
   const load = async () => {
     setLoading(true);
@@ -77,7 +81,15 @@ export default function AdminUsersPage() {
     <div>
       <div className="form-row" style={{ justifyContent: 'space-between' }}>
         <h1>Manage Users</h1>
-        <button className="btn btn-secondary" onClick={load}>Refresh</button>
+        <div style={{ display: 'flex', gap: '0.5rem' }}>
+          <button
+            className={`btn ${filterPending ? 'btn-primary' : 'btn-secondary'}`}
+            onClick={() => setFilterPending((p) => !p)}
+          >
+            {filterPending ? 'Showing Pending Setup' : 'Filter Pending Setup'}
+          </button>
+          <button className="btn btn-secondary" onClick={load}>Refresh</button>
+        </div>
       </div>
 
       <form className="card form-row" onSubmit={handleCreate}>
@@ -104,15 +116,20 @@ export default function AdminUsersPage() {
       </form>
 
       {error && <ErrorState message={error} onRetry={load} />}
-      {loading ? <LoadingState /> : users.length === 0 ? <EmptyState message="No registered users found." /> : (
+      {loading ? <LoadingState /> : displayedUsers.length === 0 ? <EmptyState message={filterPending ? 'No users pending category setup.' : 'No registered users found.'} /> : (
         <div className="card">
           <table className="table">
             <thead><tr><th>ID</th><th>Name</th><th>Email</th><th>Role</th><th>Assigned Category</th><th>Action</th></tr></thead>
             <tbody>
-              {users.map((u) => (
+              {displayedUsers.map((u) => (
                 <tr key={u.id}>
                   <td>#{u.id}</td>
-                  <td>{u.name}</td>
+                  <td>
+                    {u.name}{' '}
+                    {u.role === 'USER' && !u.assignedCategoryId && (
+                      <span className="status-pill status-high">Pending Setup</span>
+                    )}
+                  </td>
                   <td>{u.email}</td>
                   <td><span className="badge">{u.role}</span></td>
                   <td>

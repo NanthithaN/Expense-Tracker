@@ -1,12 +1,12 @@
 spring:
   datasource:
-    url: jdbc:h2:mem:expense_tracker_test;MODE=PostgreSQL;DB_CLOSE_DELAY=-1
-    driver-class-name: org.h2.Driver
-    username: sa
-    password:
+    url: ${TEST_DB_URL:jdbc:postgresql://localhost:5432/expense_tracker}
+    username: ${TEST_DB_USERNAME:expense_user}
+    password: ${TEST_DB_PASSWORD:expense_pass}
+    driver-class-name: org.postgresql.Driver
   jpa:
     hibernate:
-      ddl-auto: create-drop
+      ddl-auto: update
     show-sql: false
 
 app:

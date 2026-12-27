@@ -248,3 +248,31 @@ AI configured the PostgreSQL database connection to use port 5432, but another P
 - **What developer requested:** Fix tables (Expenses, Users, Categories, Rules, Summaries, Admin Jobs) overflowing outside cards on mobile screens so the entire app is responsive on both mobile and desktop.
 - **What was changed:** Added `overflow-x: auto` and `-webkit-overflow-scrolling: touch` to `.card`, set `min-width: 600px` and `white-space: nowrap` on `.table`, and added responsive `@media (max-width: 768px)` rules for `.container`, `.card`, `.dash-date-bar`, `.stat-grid`, `.dash-charts-grid`, `.form-row`, and `.field` in `frontend/src/index.css`.
 - **How the correction was verified:** Reviewed CSS breakpoints and overflow containment on all card-wrapped tables.
+
+## 28. Uncategorized Fallback, Protected Manual Categories, Sub/Main Test Rule, Pending User Setup, and Amount/Text Filters
+- **What developer requested:**
+  - Mark unmatched expenses as `Uncategorized` even for category-assigned users (Admin assigns them manually; once moved, they appear on the target category user's dashboard and disappear from the previous one).
+  - Never let rules overwrite a category chosen manually by a user.
+  - Make `POST /api/rules/test` match sub-category rules first, then main-category rules.
+  - Highlight newly registered users with no assigned category as `Pending Setup` on Admin Users page.
+  - Add `minAmount`, `maxAmount`, and description `search` filters to Expenses.
+- **What was changed:**
+  - Updated `ExpenseService.create()` to leave `category = null` (`Uncategorized`) when no rule matches.
+  - Updated `ExpenseService.update()` to preserve `setBy = USER` categories and match sub-category rules before main-category rules.
+  - Updated `RuleService.testRule()` to match against all active admin rules (sub-category first, then main category).
+  - Added `minAmount`, `maxAmount`, and `search` filters to `ExpenseRepository`, `ExpenseService`, `ExpenseController`, `apiClient.js`, and `ExpensesPage.jsx`.
+  - Added `Pending Setup` badge and toggle filter to `AdminUsersPage.jsx`.
+- **How the correction was verified:** Reviewed JPQL null-safe filters, rule precedence, and manual-category preservation logic.
+
+## 29. Notice When Editing Manually Assigned Expense With "Auto-assign using rules"
+- **What developer requested:** Show an appropriate message in the Edit Expense form when a user selects `"Auto-assign using rules"` on an expense whose category was already manually assigned (by Admin or User), confirming rules will not overwrite it.
+- **What was changed:** Tracked `existingSetBy` and `existingCategoryName` in `ExpenseFormPage.jsx` and displayed an alert notice whenever `isEdit && existingSetBy === 'USER' && existingCategoryName && !categoryId`.
+- **How the correction was verified:** Confirmed backend (`ExpenseService.delete` removes from `expense` table for both Admin and User, and `ExpenseService.update` preserves manual `USER`-assigned categories).
+
+## 30. Safe Category Editing With Main-to-Sub Conversion Guard
+- **What developer requested:** Add Edit support for categories (`name`, `color`, and `parent` for sub-categories), and block converting a main category into a sub-category if users are assigned to it, showing an appropriate message.
+- **What was changed:**
+  - Added `UserRepository.existsByAssignedCategoryId(Long categoryId)`.
+  - Updated `CategoryService.update()` to reject self-parenting (`400 Bad Request`) and block converting a main category to a sub-category when users are assigned to it (`409 Conflict`).
+  - Added Edit/Update/Cancel UI and main-category info notice in `CategoriesPage.jsx`.
+- **How the correction was verified:** Reviewed backend conflict checks and frontend edit form state handling.

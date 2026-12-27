@@ -14,6 +14,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 
 @RestController
@@ -42,12 +43,16 @@ public class ExpenseController {
             @RequestParam(required = false) Long categoryId,
             @RequestParam(required = false) String userName,
             @RequestParam(required = false) Boolean approved,
+            @RequestParam(required = false) BigDecimal minAmount,
+            @RequestParam(required = false) BigDecimal maxAmount,
+            @RequestParam(required = false) String search,
             @RequestParam(required = false) String cursor,
             @RequestParam(required = false) Integer size
     ) {
         boolean isAdmin = principal.getRole() == Role.ADMIN;
         return ResponseEntity.ok(expenseService.list(
-                principal.getId(), isAdmin, fromDate, toDate, categoryId, userName, isAdmin ? approved : null, cursor, size
+                principal.getId(), isAdmin, fromDate, toDate, categoryId, userName, isAdmin ? approved : null,
+                minAmount, maxAmount, search, cursor, size
         ));
     }
 

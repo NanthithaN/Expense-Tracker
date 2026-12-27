@@ -17,6 +17,9 @@ export default function ExpensesPage() {
   const [categoryId, setCategoryId] = useState('');
   const [userName, setUserName] = useState('');
   const [approved, setApproved] = useState('');
+  const [minAmount, setMinAmount] = useState('');
+  const [maxAmount, setMaxAmount] = useState('');
+  const [search, setSearch] = useState('');
   const [cursor, setCursor] = useState(null);
   const [nextCursor, setNextCursor] = useState(null);
   const [hasNext, setHasNext] = useState(false);
@@ -34,6 +37,9 @@ export default function ExpensesPage() {
           categoryId: isAdmin ? categoryId : '',
           userName: isAdmin ? userName : '',
           approved: isAdmin ? approved : '',
+          minAmount,
+          maxAmount,
+          search,
           cursor: targetCursor,
         }),
         apiClient.listCategories(),
@@ -51,7 +57,7 @@ export default function ExpensesPage() {
 
   useEffect(() => {
     load(cursor);
-  }, [fromDate, toDate, categoryId, userName, approved, cursor]);
+  }, [fromDate, toDate, categoryId, userName, approved, minAmount, maxAmount, search, cursor]);
 
   const handleDelete = async (id) => {
     setError('');
@@ -93,6 +99,18 @@ export default function ExpensesPage() {
         <div className="field">
           <label>To</label>
           <input type="date" value={toDate} onChange={(e) => { setCursor(null); setToDate(e.target.value); }} />
+        </div>
+        <div className="field">
+          <label>Min Amount</label>
+          <input type="number" step="0.01" min="0" placeholder="0.00" value={minAmount} onChange={(e) => { setCursor(null); setMinAmount(e.target.value); }} />
+        </div>
+        <div className="field">
+          <label>Max Amount</label>
+          <input type="number" step="0.01" min="0" placeholder="Any" value={maxAmount} onChange={(e) => { setCursor(null); setMaxAmount(e.target.value); }} />
+        </div>
+        <div className="field">
+          <label>Description</label>
+          <input type="text" placeholder="Search text..." value={search} onChange={(e) => { setCursor(null); setSearch(e.target.value); }} />
         </div>
         {isAdmin && (
           <>

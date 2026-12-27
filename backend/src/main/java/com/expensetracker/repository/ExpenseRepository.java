@@ -28,6 +28,9 @@ public interface ExpenseRepository extends JpaRepository<Expense, Long> {
               AND (CAST(:fromDate AS LocalDate) IS NULL OR e.spentOn >= :fromDate)
               AND (CAST(:toDate AS LocalDate) IS NULL OR e.spentOn <= :toDate)
               AND (:categoryId IS NULL OR e.category.id = :categoryId OR e.category.parent.id = :categoryId)
+              AND (:minAmount IS NULL OR e.amount >= :minAmount)
+              AND (:maxAmount IS NULL OR e.amount <= :maxAmount)
+              AND (CAST(:search AS String) IS NULL OR LOWER(e.description) LIKE LOWER(CONCAT('%', CAST(:search AS String), '%')))
               AND (CAST(:cursorDate AS LocalDate) IS NULL OR e.spentOn < :cursorDate OR (e.spentOn = :cursorDate AND e.id < :cursorId))
             ORDER BY e.spentOn DESC, e.id DESC
             """)
@@ -36,6 +39,9 @@ public interface ExpenseRepository extends JpaRepository<Expense, Long> {
             @Param("fromDate") LocalDate fromDate,
             @Param("toDate") LocalDate toDate,
             @Param("categoryId") Long categoryId,
+            @Param("minAmount") BigDecimal minAmount,
+            @Param("maxAmount") BigDecimal maxAmount,
+            @Param("search") String search,
             @Param("cursorDate") LocalDate cursorDate,
             @Param("cursorId") Long cursorId,
             Pageable pageable
@@ -107,6 +113,9 @@ public interface ExpenseRepository extends JpaRepository<Expense, Long> {
               AND (:categoryId IS NULL OR e.category.id = :categoryId OR e.category.parent.id = :categoryId)
               AND (CAST(:userName AS String) IS NULL OR LOWER(e.owner.name) LIKE LOWER(CONCAT('%', CAST(:userName AS String), '%')))
               AND (:approved IS NULL OR e.approved = :approved)
+              AND (:minAmount IS NULL OR e.amount >= :minAmount)
+              AND (:maxAmount IS NULL OR e.amount <= :maxAmount)
+              AND (CAST(:search AS String) IS NULL OR LOWER(e.description) LIKE LOWER(CONCAT('%', CAST(:search AS String), '%')))
               AND (CAST(:cursorDate AS LocalDate) IS NULL OR e.spentOn < :cursorDate OR (e.spentOn = :cursorDate AND e.id < :cursorId))
             ORDER BY e.spentOn DESC, e.id DESC
             """)
@@ -116,6 +125,9 @@ public interface ExpenseRepository extends JpaRepository<Expense, Long> {
             @Param("categoryId") Long categoryId,
             @Param("userName") String userName,
             @Param("approved") Boolean approved,
+            @Param("minAmount") BigDecimal minAmount,
+            @Param("maxAmount") BigDecimal maxAmount,
+            @Param("search") String search,
             @Param("cursorDate") LocalDate cursorDate,
             @Param("cursorId") Long cursorId,
             Pageable pageable

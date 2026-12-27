@@ -4,6 +4,7 @@ import com.expensetracker.dto.CategoryDtos.CategoryRequest;
 import com.expensetracker.dto.CategoryDtos.CategoryResponse;
 import com.expensetracker.entity.Category;
 import com.expensetracker.entity.User;
+import com.expensetracker.exception.BadRequestException;
 import com.expensetracker.exception.ConflictException;
 import com.expensetracker.exception.ForbiddenAccessException;
 import com.expensetracker.exception.ResourceNotFoundException;
@@ -76,6 +77,14 @@ public class CategoryService {
         category.setName(name);
         category.setColor(request.color());
         if (request.parentId() != null) {
+            if (request.parentId().equals(id)) {
+                throw new BadRequestException("A category cannot be its own parent");
+            }
+            if (category.getParent() == null && userRepository.existsByAssignedCategoryId(id)) {
+                throw new ConflictException(
+                        "Cannot convert main category '" + category.getName() + "' into a sub-category because users are assigned to it"
+                );
+            }
             category.setParent(getOwnedCategory(ownerId, request.parentId()));
         } else {
             category.setParent(null);

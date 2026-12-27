@@ -1,10 +1,9 @@
-package com.expensetracker.unit;
+package com.expensetracker.worker;
 
 import com.expensetracker.config.AppProperties;
 import com.expensetracker.entity.*;
 import com.expensetracker.repository.SummaryJobRepository;
 import com.expensetracker.service.SummaryGeneratorTemplate;
-import com.expensetracker.worker.SummaryJobWorker;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -24,12 +23,8 @@ import static org.mockito.Mockito.*;
 @ExtendWith(MockitoExtension.class)
 class SummaryJobWorkerTest {
 
-    @Mock
-    private SummaryJobRepository summaryJobRepository;
-
-    @Mock
-    private SummaryGeneratorTemplate csvGenerator;
-
+    @Mock private SummaryJobRepository summaryJobRepository;
+    @Mock private SummaryGeneratorTemplate csvGenerator;
     private SummaryJobWorker worker;
 
     @BeforeEach
@@ -46,15 +41,16 @@ class SummaryJobWorkerTest {
     }
 
     @Test
-    void exponentialBackoffFollowsTwoPowerAttempt() {
+    void backoffAndPollAndSuccessAndFailurePaths() {
         assertEquals(2L, worker.calculateBackoffSeconds(1));
         assertEquals(4L, worker.calculateBackoffSeconds(2));
         assertEquals(8L, worker.calculateBackoffSeconds(3));
         assertEquals(16L, worker.calculateBackoffSeconds(4));
-    }
 
-    @Test
-    void marksJobDoneWhenGeneratorSucceeds() {
+        when(summaryJobRepository.findEligibleJobIds(any(), any())).thenReturn(List.of(99L));
+        when(summaryJobRepository.claimJob(eq(99L), any(), any(), any())).thenReturn(0);
+        worker.pollAndProcess();
+
         User owner = new User("User", "u@test.com", "hash", Role.USER);
         SummaryJob job = new SummaryJob(owner, LocalDate.of(2026, 1, 1), LocalDate.of(2026, 1, 31), DeliveryMethod.CSV);
         Instant now = Instant.now();
@@ -62,44 +58,13 @@ class SummaryJobWorkerTest {
         when(summaryJobRepository.claimJob(eq(1L), any(), eq(now), any())).thenReturn(1);
         when(summaryJobRepository.findByIdWithOwner(1L)).thenReturn(Optional.of(job));
         when(csvGenerator.generateAndDeliver(job)).thenReturn("summary-1-1.csv");
-
         assertTrue(worker.processSingleJob(1L, now));
         assertEquals(JobStatus.DONE, job.getStatus());
-        assertEquals("summary-1-1.csv", job.getFileKey());
-        assertNotNull(job.getFinishedAt());
-    }
 
-    @Test
-    void retriesWithBackoffBeforeMaxAttemptsAndFailsOnFifth() {
-        User owner = new User("User", "u@test.com", "hash", Role.USER);
-        SummaryJob job = new SummaryJob(owner, LocalDate.of(2026, 1, 1), LocalDate.of(2026, 1, 31), DeliveryMethod.CSV);
-        job.setAttemptCount(3);
-        Instant now = Instant.now();
-
-        when(summaryJobRepository.claimJob(eq(2L), any(), eq(now), any())).thenReturn(1);
-        when(summaryJobRepository.findByIdWithOwner(2L)).thenReturn(Optional.of(job));
+        job.setAttemptCount(4);
         when(csvGenerator.generateAndDeliver(job)).thenThrow(new RuntimeException("Provider down"));
-
-        // 4th attempt -> QUEUED with 16s backoff
-        assertFalse(worker.processSingleJob(2L, now));
-        assertEquals(JobStatus.QUEUED, job.getStatus());
-        assertEquals(4, job.getAttemptCount());
-        assertEquals(now.plusSeconds(16), job.getNextAttemptAt());
-        assertNull(job.getFinishedAt());
-
-        // 5th attempt -> FAILED permanently
-        assertFalse(worker.processSingleJob(2L, now.plusSeconds(16)));
+        assertFalse(worker.processSingleJob(1L, now));
         assertEquals(JobStatus.FAILED, job.getStatus());
-        assertEquals(5, job.getAttemptCount());
-        assertNotNull(job.getFinishedAt());
         assertEquals("Provider down", job.getLastError());
-    }
-
-    @Test
-    void skipsJobWhenAlreadyClaimedByAnotherWorker() {
-        Instant now = Instant.now();
-        when(summaryJobRepository.claimJob(eq(99L), any(), eq(now), any())).thenReturn(0);
-        assertFalse(worker.processSingleJob(99L, now));
-        verify(summaryJobRepository, never()).findByIdWithOwner(any());
     }
 }

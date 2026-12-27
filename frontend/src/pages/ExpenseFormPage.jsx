@@ -17,6 +17,8 @@ export default function ExpenseFormPage() {
   const [amount, setAmount] = useState('');
   const [spentOn, setSpentOn] = useState(new Date().toISOString().slice(0, 10));
   const [categoryId, setCategoryId] = useState('');
+  const [existingSetBy, setExistingSetBy] = useState(null);
+  const [existingCategoryName, setExistingCategoryName] = useState('');
   const [categories, setCategories] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -32,6 +34,8 @@ export default function ExpenseFormPage() {
           setAmount(String(exp.amount));
           setSpentOn(exp.spentOn);
           setCategoryId(exp.categoryId ? String(exp.categoryId) : '');
+          setExistingSetBy(exp.setBy);
+          setExistingCategoryName(exp.categoryName || '');
         }
       } catch (err) {
         setError(err.message);
@@ -113,6 +117,11 @@ export default function ExpenseFormPage() {
                 <option key={c.id} value={c.id}>{c.name}</option>
               ))}
             </select>
+            {isEdit && existingSetBy === 'USER' && existingCategoryName && !categoryId && (
+              <div className="state-box error-box" role="alert" style={{ marginTop: '0.5rem', textAlign: 'left' }}>
+                This expense was manually assigned to <strong>{existingCategoryName}</strong>. Rules will not overwrite a manually chosen category — the existing category will be kept.
+              </div>
+            )}
           </div>
         )}
         <div style={{ marginTop: '1rem', display: 'flex', gap: '0.5rem' }}>

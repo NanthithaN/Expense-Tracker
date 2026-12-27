@@ -88,8 +88,18 @@ public class RuleService {
             boolean matched = desc.contains(kw);
             return new RuleTestResponse(matched, null, matched ? request.keyword().trim() : null, null, null);
         }
-        List<Rule> activeRules = ruleRepository.findActiveByOwnerIdWithCategory(ownerId);
-        CategorizationResult result = categorizationStrategy.match(request.description(), activeRules);
+        List<Rule> activeRules = ruleRepository.findAllActiveWithCategory();
+        List<Rule> subCategoryRules = activeRules.stream()
+                .filter(r -> r.getCategory().getParent() != null)
+                .toList();
+        List<Rule> mainCategoryRules = activeRules.stream()
+                .filter(r -> r.getCategory().getParent() == null)
+                .toList();
+        // Match sub-category rules first, then main-category rules
+        CategorizationResult result = categorizationStrategy.match(request.description(), subCategoryRules);
+        if (!result.matched()) {
+            result = categorizationStrategy.match(request.description(), mainCategoryRules);
+        }
         if (!result.matched()) {
             return new RuleTestResponse(false, null, null, null, null);
         }
