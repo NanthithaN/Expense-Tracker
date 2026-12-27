@@ -135,6 +135,29 @@
                     </execution>
                 </executions>
             </plugin>
+            <plugin>
+                <groupId>org.pitest</groupId>
+                <artifactId>pitest-maven</artifactId>
+                <version>1.17.1</version>
+                <dependencies>
+                    <dependency>
+                        <groupId>org.pitest</groupId>
+                        <artifactId>pitest-junit5-plugin</artifactId>
+                        <version>1.2.1</version>
+                    </dependency>
+                </dependencies>
+                <configuration>
+                    <targetClasses>
+                        <param>com.expensetracker.service.*</param>
+                    </targetClasses>
+                    <targetTests>
+                        <param>com.expensetracker.service.*Test</param>
+                    </targetTests>
+                    <jvmArgs>
+                        <value>-Dnet.bytebuddy.experimental=true</value>
+                    </jvmArgs>
+                </configuration>
+            </plugin>
         </plugins>
     </build>
 </project>

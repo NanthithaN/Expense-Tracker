@@ -556,6 +556,38 @@ void toGlobalDashboardResponseWithNullIncomeAmountTest() {
                         new BigDecimal("25"), new BigDecimal("100")));
     }
 
+    @Test
+    void killBoundaryAndMapBreakdownMutantsTest() {
+        // Boundary: totalSpending == 0.00 with zero income => LOW
+        stubGlobalSummary(BigDecimal.ZERO, 0L);
+        when(settingRepository.findById(AdminIncomeController.TOTAL_INCOME_KEY)).thenReturn(Optional.empty());
+        assertEquals("LOW", summaryCalculator.toGlobalDashboardResponse(fromDate, toDate).expenseStatus());
+
+        // Boundary: totalSpending == 70.00 (exact 70%) => LOW, 70.01 => HIGH
+        stubGlobalSummary(new BigDecimal("70.00"), 1L);
+        when(settingRepository.findById(AdminIncomeController.TOTAL_INCOME_KEY))
+                .thenReturn(Optional.of(new FinancialSetting(AdminIncomeController.TOTAL_INCOME_KEY, new BigDecimal("100.00"))));
+        assertEquals("LOW", summaryCalculator.toGlobalDashboardResponse(fromDate, toDate).expenseStatus());
+
+        stubGlobalSummary(new BigDecimal("70.01"), 1L);
+        assertEquals("HIGH", summaryCalculator.toGlobalDashboardResponse(fromDate, toDate).expenseStatus());
+
+        // Non-null mapBreakdown item with null amount and null count checks
+        CategorySpendProjection nonNullRow = projection(10L, "Food", "#16A34A", new BigDecimal("50.00"), 2L);
+        CategorySpendProjection nullAmountRow = projection(11L, "Misc", "#999999", null, null);
+        when(expenseRepository.sumAmountByPeriod(fromDate, toDate)).thenReturn(new BigDecimal("50.00"));
+        when(expenseRepository.countByPeriod(fromDate, toDate)).thenReturn(2L);
+        when(expenseRepository.aggregateByCategoryGlobal(fromDate, toDate)).thenReturn(List.of(nonNullRow, nullAmountRow));
+        when(expenseRepository.findTopExpensesGlobal(eq(fromDate), eq(toDate), any(PageRequest.class))).thenReturn(List.of());
+
+        SummaryData global = summaryCalculator.calculateGlobal(fromDate, toDate);
+        assertEquals(2, global.categoryBreakdown().size());
+        assertEquals(new BigDecimal("50.00"), global.categoryBreakdown().get(0).totalAmount());
+        assertEquals(2L, global.categoryBreakdown().get(0).expenseCount());
+        assertEquals(new BigDecimal("0.00"), global.categoryBreakdown().get(1).totalAmount());
+        assertEquals(0L, global.categoryBreakdown().get(1).expenseCount());
+    }
+
     private void stubGlobalSummary(BigDecimal total, long count) {
         when(expenseRepository.sumAmountByPeriod(fromDate, toDate))
                 .thenReturn(total);

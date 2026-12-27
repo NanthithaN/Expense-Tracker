@@ -1254,4 +1254,81 @@ class ExpenseServiceTest {
             default -> RETURNS_DEFAULTS.answer(invocation);
         });
     }
+
+    @Test
+    void killSurvivedMutantsInCreateListUpdateAndCursorTest() {
+        // 1) Kill lambda$create$1 / lambda$create$2 by asserting exact filtered rule lists
+        Category mainCat = mockCategory(20L, "Food", "#16A34A");
+        Category subCat = mock(Category.class, invocation -> switch (invocation.getMethod().getName()) {
+            case "getId" -> 21L;
+            case "getName" -> "Lunch";
+            case "getColor" -> "#22C55E";
+            case "getParent" -> mainCat;
+            default -> RETURNS_DEFAULTS.answer(invocation);
+        });
+        Rule mainRule = mock(Rule.class);
+        when(mainRule.getCategory()).thenReturn(mainCat);
+        Rule subRule = mock(Rule.class);
+        when(subRule.getCategory()).thenReturn(subCat);
+
+        User assignedOwner = mock(User.class, invocation -> switch (invocation.getMethod().getName()) {
+            case "getId" -> ownerId;
+            case "getAssignedCategory" -> mainCat;
+            default -> RETURNS_DEFAULTS.answer(invocation);
+        });
+        when(userRepository.getReferenceById(ownerId)).thenReturn(assignedOwner);
+        when(userRepository.findById(ownerId)).thenReturn(Optional.of(assignedOwner));
+        when(ruleRepository.findAllActiveWithCategory()).thenReturn(List.of(mainRule, subRule));
+        when(categorizationStrategy.match(eq("meal"), anyList())).thenReturn(CategorizationResult.noMatch());
+        when(expenseRepository.save(any(Expense.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        expenseService.create(ownerId, new ExpenseRequest("meal", new BigDecimal("50.00"), today, null));
+        verify(categorizationStrategy).match("meal", List.of(subRule));
+        verify(categorizationStrategy).match("meal", List.of(mainRule));
+
+        // 2) Kill list boundary mutants: minAmount == maxAmount allowed
+        when(expenseRepository.findCursorPage(eq(ownerId), isNull(), isNull(), isNull(),
+                eq(new BigDecimal("10.00")), eq(new BigDecimal("10.00")), isNull(), isNull(), isNull(), any(Pageable.class)))
+                .thenReturn(List.of());
+        assertFalse(expenseService.list(ownerId, false, null, null, null, null, null,
+                new BigDecimal("10.00"), new BigDecimal("10.00"), null, null, 2).hasNext());
+
+        // 3) Kill pageSize+1 and encodeCursor mutants
+        Expense e1 = mockExpense(101L, ownerId, mainCat);
+        Expense e2 = mockExpense(102L, ownerId, mainCat);
+        Expense e3 = mockExpense(103L, ownerId, mainCat);
+        ArgumentCaptor<Pageable> pageableCaptor = ArgumentCaptor.forClass(Pageable.class);
+        when(expenseRepository.findCursorPageGlobal(isNull(), isNull(), isNull(), isNull(), isNull(),
+                isNull(), isNull(), isNull(), isNull(), isNull(), pageableCaptor.capture()))
+                .thenReturn(List.of(e1, e2, e3));
+        CursorPageResponse<ExpenseResponse> page = expenseService.list(ownerId, true, null, null, null, null, null, null, null, null, null, 2);
+        assertEquals(3, pageableCaptor.getValue().getPageSize());
+        assertTrue(page.hasNext());
+        String decoded = new String(Base64.getUrlDecoder().decode(page.nextCursor()), StandardCharsets.UTF_8);
+        assertEquals(today + "|102", decoded);
+
+        // 4) Kill update return-value and lambda$update$1 / lambda$update$2 mutants
+        Expense ruleExp = mock(Expense.class, invocation -> switch (invocation.getMethod().getName()) {
+            case "getId" -> 50L;
+            case "getOwner" -> assignedOwner;
+            case "getDescription" -> "old";
+            case "getAmount" -> new BigDecimal("10.00");
+            case "getCurrency" -> "INR";
+            case "getSpentOn" -> today;
+            case "getCategory" -> mainCat;
+            case "getSetBy" -> CategorySource.RULE;
+            case "isApproved" -> false;
+            default -> RETURNS_DEFAULTS.answer(invocation);
+        });
+        when(expenseRepository.findByIdWithCategory(50L)).thenReturn(Optional.of(ruleExp));
+        clearInvocations(categorizationStrategy);
+        when(categorizationStrategy.match(eq("meal"), anyList())).thenReturn(CategorizationResult.noMatch());
+        ExpenseResponse updatedUser = expenseService.update(ownerId, 50L, new ExpenseRequest("meal", new BigDecimal("20.00"), today, null), false);
+        assertNotNull(updatedUser);
+        verify(categorizationStrategy).match("meal", List.of(subRule));
+        verify(categorizationStrategy).match("meal", List.of(mainRule));
+
+        ExpenseResponse updatedAdmin = expenseService.update(ownerId, 50L, new ExpenseRequest("ignored", new BigDecimal("20.00"), today, null), true);
+        assertNotNull(updatedAdmin);
+    }
 }
