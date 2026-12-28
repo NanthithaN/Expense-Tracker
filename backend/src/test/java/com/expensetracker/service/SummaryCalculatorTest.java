@@ -11,7 +11,6 @@ import com.expensetracker.entity.FinancialSetting;
 import com.expensetracker.repository.ExpenseRepository;
 import com.expensetracker.repository.FinancialSettingRepository;
 import com.expensetracker.repository.projection.CategorySpendProjection;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;

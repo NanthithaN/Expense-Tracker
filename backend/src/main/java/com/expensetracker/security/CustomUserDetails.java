@@ -39,6 +39,7 @@ public class CustomUserDetails implements UserDetails {
     public String getPassword() { return password; }
 
     @Override
+    @SuppressWarnings("java:S4144")
     public String getUsername() { return email; }
 
     @Override

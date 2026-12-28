@@ -18,7 +18,6 @@ import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.time.Instant;
 import java.util.List;
 
 @Service
@@ -50,8 +49,6 @@ public class SummaryService {
         SummaryJob job = summaryJobRepository.save(
                 new SummaryJob(owner, request.periodFrom(), request.periodTo(), request.delivery())
         );
-        // Pure async: return 202 Accepted immediately with QUEUED status;
-        // SummaryJobWorker polls every 2s off the request thread (no Admin approval needed).
         return toResponse(job);
     }
 

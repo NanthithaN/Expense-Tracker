@@ -4,7 +4,6 @@ import com.expensetracker.entity.*;
 import com.expensetracker.repository.*;
 import com.expensetracker.security.CustomUserDetails;
 import com.expensetracker.security.JwtService;
-import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;

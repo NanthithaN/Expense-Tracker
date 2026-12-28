@@ -1,7 +1,5 @@
 package com.expensetracker.exception;
 
-import com.expensetracker.dto.ApiErrorResponse;
-import jakarta.servlet.http.HttpServletRequest;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.dao.DataIntegrityViolationException;

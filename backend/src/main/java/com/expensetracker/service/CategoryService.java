@@ -60,7 +60,7 @@ public class CategoryService {
         User owner = userRepository.getReferenceById(ownerId);
         Category category = new Category(owner, name, request.color());
         if (request.parentId() != null) {
-            Category parent = getOwnedCategory(ownerId, request.parentId());
+            Category parent = findOwnedCategory(ownerId, request.parentId());
             category.setParent(parent);
         }
         Category saved = categoryRepository.save(category);
@@ -69,7 +69,7 @@ public class CategoryService {
 
     @Transactional
     public CategoryResponse update(Long ownerId, Long id, CategoryRequest request) {
-        Category category = getOwnedCategory(ownerId, id);
+        Category category = findOwnedCategory(ownerId, id);
         String name = request.name().trim();
         if (categoryRepository.existsByOwnerIdAndNameIgnoreCaseAndIdNot(ownerId, name, id)) {
             throw new ConflictException("Category '" + name + "' already exists");
@@ -85,7 +85,7 @@ public class CategoryService {
                         "Cannot convert main category '" + category.getName() + "' into a sub-category because users are assigned to it"
                 );
             }
-            category.setParent(getOwnedCategory(ownerId, request.parentId()));
+            category.setParent(findOwnedCategory(ownerId, request.parentId()));
         } else {
             category.setParent(null);
         }
@@ -94,7 +94,7 @@ public class CategoryService {
 
     @Transactional
     public void delete(Long ownerId, Long id) {
-        Category category = getOwnedCategory(ownerId, id);
+        Category category = findOwnedCategory(ownerId, id);
         if (expenseRepository.existsByCategoryId(id) || ruleRepository.existsByCategoryId(id)) {
             throw new ConflictException("Category is in use by existing expenses or rules");
         }
@@ -103,6 +103,10 @@ public class CategoryService {
 
     @Transactional(readOnly = true)
     public Category getOwnedCategory(Long ownerId, Long id) {
+        return findOwnedCategory(ownerId, id);
+    }
+
+    private Category findOwnedCategory(Long ownerId, Long id) {
         Category category = categoryRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Category not found: " + id));
         if (!category.getOwner().getId().equals(ownerId)) {

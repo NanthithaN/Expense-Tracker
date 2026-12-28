@@ -83,59 +83,34 @@ public class RuleService {
     @Transactional(readOnly = true)
     public RuleTestResponse testRule(Long ownerId, RuleTestRequest request) {
         String desc = request.description().toLowerCase(Locale.ROOT);
-        List<Rule> activeRules = ruleRepository.findAllActiveWithCategory();
-        List<Rule> subCategoryRules = activeRules.stream()
+        List<Rule> candidateRules = filterRulesByOptionalKeyword(
+                ruleRepository.findAllActiveWithCategory(),
+                request.keyword()
+        );
+        List<Rule> subCategoryRules = candidateRules.stream()
                 .filter(r -> r.getCategory().getParent() != null)
                 .toList();
-        List<Rule> mainCategoryRules = activeRules.stream()
+        List<Rule> mainCategoryRules = candidateRules.stream()
                 .filter(r -> r.getCategory().getParent() == null)
                 .toList();
 
-        // If optional keyword is provided, scope rules ONLY to those related to that keyword
-        if (request.keyword() != null && !request.keyword().isBlank()) {
-            String[] optKeywords = request.keyword().split(",");
-            List<Rule> filtered = activeRules.stream()
-                    .filter(r -> isRuleRelatedToKeywords(r, optKeywords))
-                    .toList();
-            subCategoryRules = filtered.stream()
-                    .filter(r -> r.getCategory().getParent() != null)
-                    .toList();
-            mainCategoryRules = filtered.stream()
-                    .filter(r -> r.getCategory().getParent() == null)
-                    .toList();
-        }
         CategorizationResult subResult = categorizationStrategy.match(request.description(), subCategoryRules);
         CategorizationResult mainResult = categorizationStrategy.match(request.description(), mainCategoryRules);
 
         StringBuilder matchedKeywords = new StringBuilder();
         StringBuilder matchedCategories = new StringBuilder();
+        collectOptionalMatches(desc, request.keyword(), matchedKeywords);
+
         Long ruleId = null;
         Long categoryId = null;
 
-        if (request.keyword() != null && !request.keyword().isBlank()) {
-            for (String kw : request.keyword().split(",")) {
-                String trimmed = kw.trim();
-                if (!trimmed.isEmpty() && desc.contains(trimmed.toLowerCase(Locale.ROOT))) {
-                    appendUnique(matchedKeywords, trimmed);
-                }
-            }
-        }
-
         if (subResult.matched()) {
-            String word = findMatchingWord(desc, subResult.matchedRule().getKeyword());
-            appendUnique(matchedKeywords, word);
-            appendUnique(matchedCategories, subResult.category().getName());
+            appendSubMatch(desc, subResult, matchedKeywords, matchedCategories);
             ruleId = subResult.matchedRule().getId();
             categoryId = subResult.category().getId();
-            if (subResult.category().getParent() != null) {
-                appendUnique(matchedCategories, subResult.category().getParent().getName());
-            }
         }
-
         if (mainResult.matched()) {
-            String word = findMatchingWord(desc, mainResult.matchedRule().getKeyword());
-            appendUnique(matchedKeywords, word);
-            appendUnique(matchedCategories, mainResult.category().getName());
+            appendMainMatch(desc, mainResult, matchedKeywords, matchedCategories);
             if (ruleId == null) {
                 ruleId = mainResult.matchedRule().getId();
                 categoryId = mainResult.category().getId();
@@ -145,7 +120,6 @@ public class RuleService {
         if (matchedKeywords.isEmpty() && matchedCategories.isEmpty()) {
             return new RuleTestResponse(false, null, null, null, null);
         }
-
         return new RuleTestResponse(
                 true,
                 ruleId,
@@ -153,6 +127,43 @@ public class RuleService {
                 categoryId,
                 matchedCategories.isEmpty() ? null : matchedCategories.toString()
         );
+    }
+
+    private List<Rule> filterRulesByOptionalKeyword(List<Rule> activeRules, String optionalKeyword) {
+        if (optionalKeyword == null || optionalKeyword.isBlank()) {
+            return activeRules;
+        }
+        String[] optKeywords = optionalKeyword.split(",");
+        return activeRules.stream()
+                .filter(r -> isRuleRelatedToKeywords(r, optKeywords))
+                .toList();
+    }
+
+    private void collectOptionalMatches(String lowerDesc, String optionalKeyword, StringBuilder matchedKeywords) {
+        if (optionalKeyword == null || optionalKeyword.isBlank()) {
+            return;
+        }
+        for (String kw : optionalKeyword.split(",")) {
+            String trimmed = kw.trim();
+            if (!trimmed.isEmpty() && lowerDesc.contains(trimmed.toLowerCase(Locale.ROOT))) {
+                appendUnique(matchedKeywords, trimmed);
+            }
+        }
+    }
+
+    private void appendSubMatch(String lowerDesc, CategorizationResult subResult,
+                                StringBuilder matchedKeywords, StringBuilder matchedCategories) {
+        appendUnique(matchedKeywords, findMatchingWord(lowerDesc, subResult.matchedRule().getKeyword()));
+        appendUnique(matchedCategories, subResult.category().getName());
+        if (subResult.category().getParent() != null) {
+            appendUnique(matchedCategories, subResult.category().getParent().getName());
+        }
+    }
+
+    private void appendMainMatch(String lowerDesc, CategorizationResult mainResult,
+                                 StringBuilder matchedKeywords, StringBuilder matchedCategories) {
+        appendUnique(matchedKeywords, findMatchingWord(lowerDesc, mainResult.matchedRule().getKeyword()));
+        appendUnique(matchedCategories, mainResult.category().getName());
     }
 
     private boolean isRuleRelatedToKeywords(Rule rule, String[] optKeywords) {

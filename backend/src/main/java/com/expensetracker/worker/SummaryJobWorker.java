@@ -58,12 +58,16 @@ public class SummaryJobWorker {
                 PageRequest.of(0, Math.max(1, appProperties.worker().batchSize()))
         );
         for (Long jobId : jobIds) {
-            processSingleJob(jobId, now);
+            executeJob(jobId, now);
         }
     }
 
     @Transactional
     public boolean processSingleJob(Long jobId, Instant now) {
+        return executeJob(jobId, now);
+    }
+
+    private boolean executeJob(Long jobId, Instant now) {
         Instant leaseUntil = now.plusSeconds(appProperties.worker().leaseSeconds());
         int claimed = summaryJobRepository.claimJob(jobId, workerId, now, leaseUntil);
         if (claimed == 0) {
