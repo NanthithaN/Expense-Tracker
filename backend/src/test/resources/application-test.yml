@@ -16,3 +16,8 @@ spring:
   sql:
     init:
       mode: never
+
+management:
+  health:
+    mail:
+      enabled: false

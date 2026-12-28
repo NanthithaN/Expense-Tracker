@@ -59,7 +59,3 @@ jobs:
           fi
 
           echo "All commit messages are valid."
-<<<<<<< HEAD
-
-=======
->>>>>>> 28c5e2ce0b775c96c8954d12c021a3649795f733
