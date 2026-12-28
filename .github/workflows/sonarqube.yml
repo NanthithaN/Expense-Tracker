@@ -1,0 +1,106 @@
+name: SonarQube Analysis
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+
+jobs:
+  sonar-analysis:
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: read
+
+    defaults:
+      run:
+        working-directory: backend
+
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: expense_tracker_test
+          POSTGRES_USER: expense_user
+          POSTGRES_PASSWORD: ${{ secrets.DB_PASSWORD || 'root' }}
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U expense_user -d expense_tracker_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    steps:
+      - name: Checkout source code
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+
+      - name: Configure Maven Central mirror
+        shell: bash
+        run: |
+          mkdir -p "$HOME/.m2"
+          cat > "$HOME/.m2/settings.xml" <<'EOF'
+          <settings>
+            <mirrors>
+              <mirror>
+                <id>google-maven-central-ap</id>
+                <name>Google Asia Pacific Maven Central Mirror</name>
+                <url>https://maven-central-asia.storage-download.googleapis.com/maven2/</url>
+                <mirrorOf>central</mirrorOf>
+              </mirror>
+            </mirrors>
+          </settings>
+          EOF
+
+      - name: Build, test and generate JaCoCo report
+        shell: bash
+        env:
+          SPRING_PROFILES_ACTIVE: test
+          TEST_DB_URL: jdbc:postgresql://localhost:5432/expense_tracker_test
+          TEST_DB_USERNAME: expense_user
+          TEST_DB_PASSWORD: ${{ secrets.DB_PASSWORD || 'root' }}
+          JWT_SECRET: ${{ secrets.JWT_SECRET }}
+          ADMIN_EMAIL: ${{ secrets.ADMIN_EMAIL }}
+          ADMIN_PASSWORD: ${{ secrets.ADMIN_PASSWORD }}
+        run: |
+          set -o pipefail
+          for attempt in 1 2 3 4; do
+            echo "Maven build attempt $attempt of 4"
+            if mvn -U -B clean verify 2>&1 | tee /tmp/maven-build.log; then
+              exit 0
+            fi
+            if ! grep -qE '429|Too Many Requests' /tmp/maven-build.log; then
+              exit 1
+            fi
+            if [ "$attempt" -lt 4 ]; then
+              sleep $((attempt * 30))
+            fi
+          done
+          exit 1
+
+      - name: Run SonarQube analysis (skipped when SONAR_HOST_URL is not configured)
+        if: ${{ env.SONAR_TOKEN != '' && env.SONAR_HOST_URL != '' }}
+        shell: bash
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+          SONAR_HOST_URL: ${{ secrets.SONAR_HOST_URL }}
+          SONAR_PROJECT_KEY: ${{ secrets.SONAR_PROJECT_KEY }}
+        run: |
+          set -o pipefail
+          mvn -B org.sonarsource.scanner.maven:sonar-maven-plugin:sonar \
+            -Dsonar.projectKey="$SONAR_PROJECT_KEY" \
+            -Dsonar.host.url="$SONAR_HOST_URL" \
+            -Dsonar.token="$SONAR_TOKEN" \
+            -Dsonar.coverage.jacoco.xmlReportPaths=target/site/jacoco/jacoco.xml
