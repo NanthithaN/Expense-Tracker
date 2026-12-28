@@ -243,7 +243,7 @@ public class ExpenseService {
     @Transactional
     public ExpenseResponse setApproved(Long id, boolean approved) {
         Expense expense = expenseRepository.findByIdWithCategory(id)
-                .orElseThrow(() -> new ResourceNotFoundException("Expense not found: " + id));
+                .orElseThrow(() -> new ResourceNotFoundException(EXPENSE_NOT_FOUND + id));
         expense.setApproved(approved);
         return toResponse(expenseRepository.save(expense));
     }
@@ -271,7 +271,7 @@ public class ExpenseService {
 
     private Expense getOwnedExpense(Long ownerId, Long id) {
         Expense expense = expenseRepository.findByIdWithCategory(id)
-                .orElseThrow(() -> new ResourceNotFoundException("Expense not found: " + id));
+                .orElseThrow(() -> new ResourceNotFoundException(EXPENSE_NOT_FOUND + id));
         if (!expense.getOwner().getId().equals(ownerId)) {
             throw new ForbiddenAccessException("You do not have access to this expense");
         }
