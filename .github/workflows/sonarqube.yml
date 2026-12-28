@@ -1,4 +1,4 @@
-name: SonarQube Cloud Analysis
+name: SonarQube Analysis
 
 on:
   push:
@@ -23,13 +23,13 @@ jobs:
       postgres:
         image: postgres:16-alpine
         env:
-          POSTGRES_DB: expense_tracker
-          POSTGRES_USER: postgres
-          POSTGRES_PASSWORD: ${{ secrets.TEST_DB_PASSWORD || 'postgres' }}
+          POSTGRES_DB: expense_tracker_test
+          POSTGRES_USER: expense_user
+          POSTGRES_PASSWORD: ${{ secrets.DB_PASSWORD || 'root' }}
         ports:
           - 5432:5432
         options: >-
-          --health-cmd "pg_isready -U postgres -d expense_tracker"
+          --health-cmd "pg_isready -U expense_user -d expense_tracker_test"
           --health-interval 10s
           --health-timeout 5s
           --health-retries 5
@@ -68,9 +68,12 @@ jobs:
         shell: bash
         env:
           SPRING_PROFILES_ACTIVE: test
-          TEST_DB_URL: jdbc:postgresql://localhost:5432/expense_tracker
-          TEST_DB_USERNAME: postgres
-          TEST_DB_PASSWORD: ${{ secrets.TEST_DB_PASSWORD || 'postgres' }}
+          TEST_DB_URL: jdbc:postgresql://localhost:5432/expense_tracker_test
+          TEST_DB_USERNAME: expense_user
+          TEST_DB_PASSWORD: ${{ secrets.DB_PASSWORD || 'root' }}
+          JWT_SECRET: ${{ secrets.JWT_SECRET }}
+          ADMIN_EMAIL: ${{ secrets.ADMIN_EMAIL }}
+          ADMIN_PASSWORD: ${{ secrets.ADMIN_PASSWORD }}
         run: |
           set -o pipefail
           for attempt in 1 2 3 4; do
@@ -87,7 +90,7 @@ jobs:
           done
           exit 1
 
-      - name: Run SonarQube analysis
+      - name: Run SonarQube analysis (skipped when SONAR_HOST_URL is not configured)
         if: ${{ env.SONAR_TOKEN != '' && env.SONAR_HOST_URL != '' }}
         shell: bash
         env:
