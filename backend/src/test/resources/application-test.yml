@@ -1,8 +1,8 @@
 spring:
   datasource:
-    url: jdbc:postgresql://localhost:5433/expense_tracker_test
-    username: expense_user
-    password: root
+    url: ${TEST_DB_URL:jdbc:postgresql://localhost:5433/expense_tracker_test}
+    username: ${TEST_DB_USERNAME:expense_user}
+    password: ${TEST_DB_PASSWORD:root}
     driver-class-name: org.postgresql.Driver
 
   jpa:
