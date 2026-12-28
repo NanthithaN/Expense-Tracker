@@ -38,6 +38,10 @@ public class SummaryCalculator {
 
     @Transactional(readOnly = true)
     public SummaryData calculate(Long ownerId, LocalDate fromDate, LocalDate toDate) {
+        return compute(ownerId, fromDate, toDate);
+    }
+
+    private SummaryData compute(Long ownerId, LocalDate fromDate, LocalDate toDate) {
         BigDecimal rawTotal = expenseRepository.sumAmountByOwnerAndPeriod(ownerId, fromDate, toDate);
         BigDecimal totalSpending = (rawTotal == null ? BigDecimal.ZERO : rawTotal).setScale(2, RoundingMode.HALF_UP);
         long totalExpenses = expenseRepository.countByOwnerAndPeriod(ownerId, fromDate, toDate);
@@ -67,7 +71,7 @@ public class SummaryCalculator {
 
     @Transactional(readOnly = true)
     public DashboardSummaryResponse toDashboardResponse(Long ownerId, LocalDate fromDate, LocalDate toDate) {
-        SummaryData data = calculate(ownerId, fromDate, toDate);
+        SummaryData data = compute(ownerId, fromDate, toDate);
         return new DashboardSummaryResponse(
                 data.periodFrom(),
                 data.periodTo(),
@@ -116,6 +120,10 @@ public class SummaryCalculator {
 
     @Transactional(readOnly = true)
     public SummaryData calculateGlobal(LocalDate fromDate, LocalDate toDate) {
+        return computeGlobal(fromDate, toDate);
+    }
+
+    private SummaryData computeGlobal(LocalDate fromDate, LocalDate toDate) {
         BigDecimal rawTotal = expenseRepository.sumAmountByPeriod(fromDate, toDate);
         BigDecimal totalSpending = (rawTotal == null ? BigDecimal.ZERO : rawTotal).setScale(2, RoundingMode.HALF_UP);
         long totalExpenses = expenseRepository.countByPeriod(fromDate, toDate);
@@ -130,7 +138,7 @@ public class SummaryCalculator {
 
     @Transactional(readOnly = true)
     public DashboardSummaryResponse toGlobalDashboardResponse(LocalDate fromDate, LocalDate toDate) {
-        SummaryData data = calculateGlobal(fromDate, toDate);
+        SummaryData data = computeGlobal(fromDate, toDate);
         BigDecimal totalIncome = settingRepository.findById(AdminIncomeController.TOTAL_INCOME_KEY)
                 .map(FinancialSetting::getAmount)
                 .orElse(BigDecimal.ZERO)

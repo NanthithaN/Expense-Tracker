@@ -30,6 +30,7 @@ public class ExpenseService {
 
     private static final int DEFAULT_PAGE_SIZE = 20;
     private static final int MAX_PAGE_SIZE = 100;
+    private static final String EXPENSE_NOT_FOUND = "Expense not found: ";
 
     private final ExpenseRepository expenseRepository;
     private final CategoryService categoryService;
@@ -60,7 +61,7 @@ public class ExpenseService {
         User owner = userRepository.getReferenceById(ownerId);
 
         Category category = null;
-        CategorySource setBy = CategorySource.USER;
+        CategorySource setBy;
         Rule matchedRule = null;
 
         if (request.categoryId() != null) {
@@ -126,7 +127,7 @@ public class ExpenseService {
         if (minAmount != null && maxAmount != null && minAmount.compareTo(maxAmount) > 0) {
             throw new BadRequestException("minAmount must be less than or equal to maxAmount");
         }
-        int pageSize = size == null ? DEFAULT_PAGE_SIZE : Math.min(Math.max(size, 1), MAX_PAGE_SIZE);
+        int pageSize = size == null ? DEFAULT_PAGE_SIZE : Math.clamp(size, 1, MAX_PAGE_SIZE);
 
         LocalDate cursorDate = null;
         Long cursorId = null;
@@ -165,7 +166,7 @@ public class ExpenseService {
     public ExpenseResponse getById(Long ownerId, Long id, boolean isAdmin) {
         if (isAdmin) {
             Expense expense = expenseRepository.findByIdWithCategory(id)
-                    .orElseThrow(() -> new ResourceNotFoundException("Expense not found: " + id));
+                    .orElseThrow(() -> new ResourceNotFoundException(EXPENSE_NOT_FOUND + id));
             return toResponse(expense);
         }
         return toResponse(getOwnedExpense(ownerId, id));
@@ -175,7 +176,7 @@ public class ExpenseService {
     public ExpenseResponse update(Long ownerId, Long id, ExpenseRequest request, boolean isAdmin) {
         if (isAdmin) {
             Expense expense = expenseRepository.findByIdWithCategory(id)
-                    .orElseThrow(() -> new ResourceNotFoundException("Expense not found: " + id));
+                    .orElseThrow(() -> new ResourceNotFoundException(EXPENSE_NOT_FOUND + id));
             if (request.categoryId() != null) {
                 Category category = categoryService.getOwnedCategory(ownerId, request.categoryId());
                 expense.setCategory(category);
@@ -228,7 +229,7 @@ public class ExpenseService {
     public void delete(Long ownerId, Long id, boolean isAdmin) {
         if (isAdmin) {
             Expense expense = expenseRepository.findByIdWithCategory(id)
-                    .orElseThrow(() -> new ResourceNotFoundException("Expense not found: " + id));
+                    .orElseThrow(() -> new ResourceNotFoundException(EXPENSE_NOT_FOUND + id));
             expenseRepository.delete(expense);
             return;
         }

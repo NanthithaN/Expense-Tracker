@@ -1,7 +1,6 @@
 package com.expensetracker.service;
 
 import com.expensetracker.dto.DashboardDtos.CategoryBreakdownItem;
-import com.expensetracker.dto.DashboardDtos.TopExpenseItem;
 import com.expensetracker.entity.DeliveryMethod;
 import com.expensetracker.entity.SummaryJob;
 import com.expensetracker.integration.EmailService;
