@@ -1,4 +1,8 @@
+<<<<<<< HEAD
 name: SonarQube Analysis
+=======
+name: SonarQube Cloud Analysis
+>>>>>>> 28c5e2ce0b775c96c8954d12c021a3649795f733
 
 on:
   push:
@@ -23,6 +27,7 @@ jobs:
       postgres:
         image: postgres:16-alpine
         env:
+<<<<<<< HEAD
           POSTGRES_DB: expense_tracker_test
           POSTGRES_USER: expense_user
           POSTGRES_PASSWORD: ${{ secrets.DB_PASSWORD || 'root' }}
@@ -30,6 +35,15 @@ jobs:
           - 5432:5432
         options: >-
           --health-cmd "pg_isready -U expense_user -d expense_tracker_test"
+=======
+          POSTGRES_DB: expense_tracker
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: ${{ secrets.TEST_DB_PASSWORD || 'postgres' }}
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d expense_tracker"
+>>>>>>> 28c5e2ce0b775c96c8954d12c021a3649795f733
           --health-interval 10s
           --health-timeout 5s
           --health-retries 5
@@ -68,12 +82,18 @@ jobs:
         shell: bash
         env:
           SPRING_PROFILES_ACTIVE: test
+<<<<<<< HEAD
           TEST_DB_URL: jdbc:postgresql://localhost:5432/expense_tracker_test
           TEST_DB_USERNAME: expense_user
           TEST_DB_PASSWORD: ${{ secrets.DB_PASSWORD || 'root' }}
           JWT_SECRET: ${{ secrets.JWT_SECRET }}
           ADMIN_EMAIL: ${{ secrets.ADMIN_EMAIL }}
           ADMIN_PASSWORD: ${{ secrets.ADMIN_PASSWORD }}
+=======
+          TEST_DB_URL: jdbc:postgresql://localhost:5432/expense_tracker
+          TEST_DB_USERNAME: postgres
+          TEST_DB_PASSWORD: ${{ secrets.TEST_DB_PASSWORD || 'postgres' }}
+>>>>>>> 28c5e2ce0b775c96c8954d12c021a3649795f733
         run: |
           set -o pipefail
           for attempt in 1 2 3 4; do
@@ -90,7 +110,11 @@ jobs:
           done
           exit 1
 
+<<<<<<< HEAD
       - name: Run SonarQube analysis (skipped when SONAR_HOST_URL is not configured)
+=======
+      - name: Run SonarQube analysis
+>>>>>>> 28c5e2ce0b775c96c8954d12c021a3649795f733
         if: ${{ env.SONAR_TOKEN != '' && env.SONAR_HOST_URL != '' }}
         shell: bash
         env:
