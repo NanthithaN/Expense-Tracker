@@ -448,6 +448,8 @@ class RuleServiceTest {
 
     @Test
     void testRuleMatchesKeywordIgnoringCaseTest() {
+        when(ruleRepository.findAllActiveWithCategory()).thenReturn(List.of());
+        when(categorizationStrategy.match(anyString(), anyList())).thenReturn(CategorizationResult.noMatch());
 
         RuleTestRequest request =
                 new RuleTestRequest(
@@ -460,13 +462,12 @@ class RuleServiceTest {
 
         assertTrue(response.matched());
         assertEquals("food", response.matchedKeyword());
-
-        verifyNoInteractions(ruleRepository);
-        verifyNoInteractions(categorizationStrategy);
     }
 
     @Test
     void testRuleDoesNotMatchKeywordTest() {
+        when(ruleRepository.findAllActiveWithCategory()).thenReturn(List.of());
+        when(categorizationStrategy.match(anyString(), anyList())).thenReturn(CategorizationResult.noMatch());
 
         RuleTestRequest request =
                 new RuleTestRequest(
@@ -479,13 +480,12 @@ class RuleServiceTest {
 
         assertFalse(response.matched());
         assertNull(response.matchedKeyword());
-
-        verifyNoInteractions(ruleRepository);
-        verifyNoInteractions(categorizationStrategy);
     }
 
     @Test
     void testRuleTrimsKeywordBeforeMatchingTest() {
+        when(ruleRepository.findAllActiveWithCategory()).thenReturn(List.of());
+        when(categorizationStrategy.match(anyString(), anyList())).thenReturn(CategorizationResult.noMatch());
 
         RuleTestRequest request =
                 new RuleTestRequest(
@@ -502,6 +502,8 @@ class RuleServiceTest {
 
     @Test
     void testRuleUsesRootLocaleForCaseConversionTest() {
+        when(ruleRepository.findAllActiveWithCategory()).thenReturn(List.of());
+        when(categorizationStrategy.match(anyString(), anyList())).thenReturn(CategorizationResult.noMatch());
 
         RuleTestRequest request =
                 new RuleTestRequest(
@@ -578,10 +580,100 @@ class RuleServiceTest {
         assertEquals(20L, response.ruleId());
         assertEquals("lunch", response.matchedKeyword());
         assertEquals(101L, response.categoryId());
-        assertEquals("Lunch", response.categoryName());
+        assertEquals("Lunch, Food", response.categoryName());
 
-        verify(categorizationStrategy, times(1))
+        verify(categorizationStrategy, times(2))
                 .match(eq("Lunch purchase"), anyList());
+    }
+
+    @Test
+    void testRuleCoversOptionalKeywordFilteringAndHelpersTest() {
+        Category mainCat = mockCategory(100L, "Food", null);
+        Category subCat = mockCategory(101L, "Lunch", mainCat);
+        Category travelCat = mockCategory(102L, "Travel", null);
+
+        Rule subRule = mockRule(20L, ownerId, " , lunch, dinner", subCat, true);
+        Rule mainRule = mockRule(21L, ownerId, "food, meal", mainCat, true);
+        Rule travelRule = mockRule(22L, ownerId, "uber", travelCat, true);
+        Rule nullKwRule = mockRule(23L, ownerId, null, mainCat, true);
+
+        when(ruleRepository.findAllActiveWithCategory())
+                .thenReturn(List.of(subRule, mainRule, travelRule, nullKwRule));
+
+        // 1) Optional keyword matches parent category, sub-category, and rule keyword; skips Travel
+        CategorizationResult subMatched = CategorizationResult.matched(subRule);
+        CategorizationResult mainMatched = CategorizationResult.matched(mainRule);
+        CategorizationResult nullKwMatched = CategorizationResult.matched(nullKwRule);
+
+        Rule duplicateSubRule = mockRule(24L, ownerId, "LUNCH, Food", subCat, true);
+        when(ruleRepository.findAllActiveWithCategory())
+                .thenReturn(List.of(subRule, mainRule, travelRule, nullKwRule));
+
+        ArgumentCaptor<List<Rule>> subListCaptor = ArgumentCaptor.forClass(List.class);
+        when(categorizationStrategy.match(eq("lunch meal"), anyList()))
+                .thenReturn(subMatched)
+                .thenReturn(mainMatched);
+
+        RuleTestResponse optRes = ruleService.testRule(ownerId, new RuleTestRequest("lunch meal", "food, , lunch"));
+        assertTrue(optRes.matched());
+        assertEquals(20L, optRes.ruleId());
+        assertEquals(101L, optRes.categoryId());
+        assertEquals("lunch, meal", optRes.matchedKeyword());
+        assertEquals("Lunch, Food", optRes.categoryName());
+
+        verify(categorizationStrategy, times(2)).match(eq("lunch meal"), subListCaptor.capture());
+        List<Rule> capturedSubRules = subListCaptor.getAllValues().get(0);
+        List<Rule> capturedMainRules = subListCaptor.getAllValues().get(1);
+        assertTrue(capturedSubRules.contains(subRule));
+        assertFalse(capturedSubRules.contains(travelRule));
+        assertFalse(capturedSubRules.contains(mainRule));
+        assertTrue(capturedMainRules.contains(mainRule));
+        assertFalse(capturedMainRules.contains(travelRule));
+        assertFalse(capturedMainRules.contains(subRule));
+
+        // 2) Match main rule only with ruleId == null branch and null rule keywords fallback
+        when(categorizationStrategy.match(eq("anything"), anyList()))
+                .thenReturn(CategorizationResult.noMatch())
+                .thenReturn(nullKwMatched);
+
+        RuleTestResponse mainOnlyRes = ruleService.testRule(ownerId, new RuleTestRequest("anything", " "));
+        assertTrue(mainOnlyRes.matched());
+        assertEquals(23L, mainOnlyRes.ruleId());
+        assertEquals(100L, mainOnlyRes.categoryId());
+        assertEquals("", mainOnlyRes.matchedKeyword());
+        assertEquals("Food", mainOnlyRes.categoryName());
+
+        // 3) No keyword word in description falls back to ruleKeywords.trim()
+        when(categorizationStrategy.match(eq("xyz"), anyList()))
+                .thenReturn(CategorizationResult.noMatch())
+                .thenReturn(mainMatched);
+        RuleTestResponse fallbackWordRes = ruleService.testRule(ownerId, new RuleTestRequest("xyz", null));
+        assertTrue(fallbackWordRes.matched());
+        assertEquals(21L, fallbackWordRes.ruleId());
+        assertEquals("food, meal", fallbackWordRes.matchedKeyword());
+        assertEquals("Food", fallbackWordRes.categoryName());
+
+        // 4) Sub-rule matched with duplicate keyword and parent == null branch
+        Rule parentlessSub = mockRule(25L, ownerId, "LUNCH, extra", mainCat, true);
+        CategorizationResult dupMatched = CategorizationResult.matched(duplicateSubRule);
+        when(ruleRepository.findAllActiveWithCategory()).thenReturn(List.of(duplicateSubRule, parentlessSub));
+        when(categorizationStrategy.match(eq("lunch"), anyList()))
+                .thenReturn(dupMatched)
+                .thenReturn(CategorizationResult.noMatch());
+        RuleTestResponse dupRes = ruleService.testRule(ownerId, new RuleTestRequest("lunch", "lunch"));
+        assertTrue(dupRes.matched());
+        assertEquals("lunch", dupRes.matchedKeyword());
+        assertEquals("Lunch, Food", dupRes.categoryName());
+
+        // 5) Optional keyword with only blank entries / non-matching keyword excludes unrelated rules
+        when(categorizationStrategy.match(eq("uber"), anyList()))
+                .thenReturn(CategorizationResult.noMatch());
+        RuleTestResponse noMatchOpt = ruleService.testRule(ownerId, new RuleTestRequest("uber", "nonexistent"));
+        assertFalse(noMatchOpt.matched());
+        assertNull(noMatchOpt.ruleId());
+        assertNull(noMatchOpt.matchedKeyword());
+        assertNull(noMatchOpt.categoryId());
+        assertNull(noMatchOpt.categoryName());
     }
 
     @Test

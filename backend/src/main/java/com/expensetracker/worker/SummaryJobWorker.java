@@ -47,6 +47,7 @@ public class SummaryJobWorker {
     }
 
     @Scheduled(fixedDelayString = "${app.worker.poll-interval-ms:2000}")
+    @Transactional
     public void pollAndProcess() {
         if (!appProperties.worker().enabled()) {
             return;

@@ -50,7 +50,8 @@ public class SummaryService {
         SummaryJob job = summaryJobRepository.save(
                 new SummaryJob(owner, request.periodFrom(), request.periodTo(), request.delivery())
         );
-        // Leave in QUEUED so the scheduled background worker transitions QUEUED -> PROCESSING -> DONE/FAILED
+        // Pure async: return 202 Accepted immediately with QUEUED status;
+        // SummaryJobWorker polls every 2s off the request thread (no Admin approval needed).
         return toResponse(job);
     }
 
