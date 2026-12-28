@@ -30,7 +30,6 @@ class DataInitializerTest {
     @Mock
     private PasswordEncoder passwordEncoder;
 
-    @InjectMocks
     private DataInitializer dataInitializer;
 
     private static final String ADMIN_EMAIL = "admin@gmail.com";
@@ -39,7 +38,7 @@ class DataInitializerTest {
 
     @BeforeEach
     void setUp() {
-        // Dependencies are initialized by Mockito.
+        dataInitializer = new DataInitializer(userRepository, passwordEncoder, ADMIN_EMAIL, ADMIN_PASSWORD);
     }
 
     @Test

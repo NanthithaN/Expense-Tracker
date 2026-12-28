@@ -169,7 +169,7 @@ export default function DashboardPage() {
                   <tr><th>Date</th><th>Description</th><th>Category</th><th>Amount</th></tr>
                 </thead>
                 <tbody>
-                  {data.topExpenses.map((e) => (
+                  {data.topExpenses.slice(0, 5).map((e) => (
                     <tr key={e.id}>
                       <td>{e.spentOn}</td>
                       <td>{e.description}</td>

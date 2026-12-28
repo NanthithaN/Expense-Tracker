@@ -2,8 +2,11 @@ import { useEffect, useState } from 'react';
 import { apiClient } from '../api/apiClient';
 import { EmptyState, ErrorState, LoadingState } from '../components/StateViews';
 
+const PAGE_SIZE = 10;
+
 export default function SummaryHistoryPage() {
   const [jobs, setJobs] = useState([]);
+  const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
@@ -41,6 +44,10 @@ export default function SummaryHistoryPage() {
     }
   };
 
+  const totalPages = Math.max(1, Math.ceil(jobs.length / PAGE_SIZE));
+  const currentPage = Math.min(page, totalPages);
+  const pageJobs = jobs.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
+
   return (
     <div>
       <div className="form-row" style={{ justifyContent: 'space-between' }}>
@@ -53,7 +60,7 @@ export default function SummaryHistoryPage() {
           <table className="table">
             <thead><tr><th>ID</th><th>Period</th><th>Delivery</th><th>Status</th><th>Attempts</th><th>Action</th></tr></thead>
             <tbody>
-              {jobs.map((j) => (
+              {pageJobs.map((j) => (
                 <tr key={j.id}>
                   <td>#{j.id}</td>
                   <td>{j.periodFrom} → {j.periodTo}</td>
@@ -69,6 +76,20 @@ export default function SummaryHistoryPage() {
               ))}
             </tbody>
           </table>
+
+          {totalPages > 1 && (
+            <div className="pagination">
+              <button className="btn btn-secondary" disabled={currentPage <= 1} onClick={() => setPage((p) => p - 1)}>
+                Previous
+              </button>
+              <span className="muted" style={{ alignSelf: 'center', fontSize: '0.85rem' }}>
+                Page {currentPage} of {totalPages}
+              </span>
+              <button className="btn btn-primary" disabled={currentPage >= totalPages} onClick={() => setPage((p) => p + 1)}>
+                Next Page
+              </button>
+            </div>
+          )}
         </div>
       )}
     </div>

@@ -276,3 +276,8 @@ AI configured the PostgreSQL database connection to use port 5432, but another P
   - Updated `CategoryService.update()` to reject self-parenting (`400 Bad Request`) and block converting a main category to a sub-category when users are assigned to it (`409 Conflict`).
   - Added Edit/Update/Cancel UI and main-category info notice in `CategoriesPage.jsx`.
 - **How the correction was verified:** Reviewed backend conflict checks and frontend edit form state handling.
+
+## 31. Fix Spring `@Transactional` Self-Invocation Bug in `SummaryJobWorker`
+- **What went wrong:** `SummaryJobWorker.pollAndProcess()` stayed stuck leaving jobs in `QUEUED` because it called `processSingleJob(jobId, now)` directly on `this`, bypassing Spring's `@Transactional` proxy. As a result, `summaryJobRepository.claimJob(...)` (`@Modifying` UPDATE) failed with `TransactionRequiredException`.
+- **What was changed:** Added `@Transactional` to `SummaryJobWorker.pollAndProcess()` so the scheduled background worker runs inside a real transaction and automatically transitions jobs (`QUEUED -> PROCESSING -> DONE` or `FAILED` after 5 attempts) without Admin intervention.
+- **How the correction was verified:** Confirmed `SummaryJobWorkerTest` still compiles and uses the unchanged 3-argument constructor.

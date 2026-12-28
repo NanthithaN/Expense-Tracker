@@ -82,12 +82,7 @@ public class RuleService {
 
     @Transactional(readOnly = true)
     public RuleTestResponse testRule(Long ownerId, RuleTestRequest request) {
-        if (request.keyword() != null && !request.keyword().isBlank()) {
-            String desc = request.description().toLowerCase(Locale.ROOT);
-            String kw = request.keyword().trim().toLowerCase(Locale.ROOT);
-            boolean matched = desc.contains(kw);
-            return new RuleTestResponse(matched, null, matched ? request.keyword().trim() : null, null, null);
-        }
+        String desc = request.description().toLowerCase(Locale.ROOT);
         List<Rule> activeRules = ruleRepository.findAllActiveWithCategory();
         List<Rule> subCategoryRules = activeRules.stream()
                 .filter(r -> r.getCategory().getParent() != null)
@@ -95,21 +90,112 @@ public class RuleService {
         List<Rule> mainCategoryRules = activeRules.stream()
                 .filter(r -> r.getCategory().getParent() == null)
                 .toList();
-        // Match sub-category rules first, then main-category rules
-        CategorizationResult result = categorizationStrategy.match(request.description(), subCategoryRules);
-        if (!result.matched()) {
-            result = categorizationStrategy.match(request.description(), mainCategoryRules);
+
+        // If optional keyword is provided, scope rules ONLY to those related to that keyword
+        if (request.keyword() != null && !request.keyword().isBlank()) {
+            String[] optKeywords = request.keyword().split(",");
+            List<Rule> filtered = activeRules.stream()
+                    .filter(r -> isRuleRelatedToKeywords(r, optKeywords))
+                    .toList();
+            subCategoryRules = filtered.stream()
+                    .filter(r -> r.getCategory().getParent() != null)
+                    .toList();
+            mainCategoryRules = filtered.stream()
+                    .filter(r -> r.getCategory().getParent() == null)
+                    .toList();
         }
-        if (!result.matched()) {
+        CategorizationResult subResult = categorizationStrategy.match(request.description(), subCategoryRules);
+        CategorizationResult mainResult = categorizationStrategy.match(request.description(), mainCategoryRules);
+
+        StringBuilder matchedKeywords = new StringBuilder();
+        StringBuilder matchedCategories = new StringBuilder();
+        Long ruleId = null;
+        Long categoryId = null;
+
+        if (request.keyword() != null && !request.keyword().isBlank()) {
+            for (String kw : request.keyword().split(",")) {
+                String trimmed = kw.trim();
+                if (!trimmed.isEmpty() && desc.contains(trimmed.toLowerCase(Locale.ROOT))) {
+                    appendUnique(matchedKeywords, trimmed);
+                }
+            }
+        }
+
+        if (subResult.matched()) {
+            String word = findMatchingWord(desc, subResult.matchedRule().getKeyword());
+            appendUnique(matchedKeywords, word);
+            appendUnique(matchedCategories, subResult.category().getName());
+            ruleId = subResult.matchedRule().getId();
+            categoryId = subResult.category().getId();
+            if (subResult.category().getParent() != null) {
+                appendUnique(matchedCategories, subResult.category().getParent().getName());
+            }
+        }
+
+        if (mainResult.matched()) {
+            String word = findMatchingWord(desc, mainResult.matchedRule().getKeyword());
+            appendUnique(matchedKeywords, word);
+            appendUnique(matchedCategories, mainResult.category().getName());
+            if (ruleId == null) {
+                ruleId = mainResult.matchedRule().getId();
+                categoryId = mainResult.category().getId();
+            }
+        }
+
+        if (matchedKeywords.isEmpty() && matchedCategories.isEmpty()) {
             return new RuleTestResponse(false, null, null, null, null);
         }
+
         return new RuleTestResponse(
                 true,
-                result.matchedRule().getId(),
-                result.matchedRule().getKeyword(),
-                result.category().getId(),
-                result.category().getName()
+                ruleId,
+                matchedKeywords.toString(),
+                categoryId,
+                matchedCategories.isEmpty() ? null : matchedCategories.toString()
         );
+    }
+
+    private boolean isRuleRelatedToKeywords(Rule rule, String[] optKeywords) {
+        String catName = rule.getCategory().getName() != null ? rule.getCategory().getName().toLowerCase(Locale.ROOT) : "";
+        String parentName = (rule.getCategory().getParent() != null && rule.getCategory().getParent().getName() != null)
+                ? rule.getCategory().getParent().getName().toLowerCase(Locale.ROOT) : "";
+        String ruleKw = rule.getKeyword() != null ? rule.getKeyword().toLowerCase(Locale.ROOT) : "";
+        for (String raw : optKeywords) {
+            String kw = raw.trim().toLowerCase(Locale.ROOT);
+            if (!kw.isEmpty() && (catName.contains(kw) || parentName.contains(kw) || ruleKw.contains(kw))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private String findMatchingWord(String lowerDesc, String ruleKeywords) {
+        if (ruleKeywords == null) {
+            return "";
+        }
+        for (String kw : ruleKeywords.split(",")) {
+            String trimmed = kw.trim();
+            if (!trimmed.isEmpty() && lowerDesc.contains(trimmed.toLowerCase(Locale.ROOT))) {
+                return trimmed;
+            }
+        }
+        return ruleKeywords.trim();
+    }
+
+    private void appendUnique(StringBuilder sb, String value) {
+        if (value == null || value.isBlank()) {
+            return;
+        }
+        String current = sb.toString().toLowerCase(Locale.ROOT);
+        for (String part : current.split(",")) {
+            if (part.trim().equals(value.trim().toLowerCase(Locale.ROOT))) {
+                return;
+            }
+        }
+        if (!sb.isEmpty()) {
+            sb.append(", ");
+        }
+        sb.append(value.trim());
     }
 
     private Rule getOwnedRule(Long ownerId, Long id) {
