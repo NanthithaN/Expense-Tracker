@@ -8,6 +8,7 @@ frontend/playwright-report/
 frontend/test-results/
 scripts/k6-summary.json
 metrics.json
+load-summary.json
 *.log
 .DS_Store
 Thumbs.db
