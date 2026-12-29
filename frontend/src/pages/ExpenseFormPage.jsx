@@ -27,7 +27,9 @@ export default function ExpenseFormPage() {
     const init = async () => {
       try {
         const cats = await apiClient.listCategories();
-        setCategories(cats);
+        const activeCats = cats.filter((c) => c.active !== false);
+        const activeParentIds = new Set(activeCats.filter((c) => !c.parentId).map((c) => c.id));
+        setCategories(isAdmin ? activeCats.filter((c) => !c.parentId || activeParentIds.has(c.parentId)) : activeCats);
         if (isEdit) {
           const exp = await apiClient.getExpense(id);
           setDescription(exp.description);

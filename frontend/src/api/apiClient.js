@@ -97,6 +97,8 @@ export const apiClient = {
     request('/categories', { method: 'POST', body: JSON.stringify(payload) }),
   updateCategory: (id, payload) =>
     request(`/categories/${id}`, { method: 'PUT', body: JSON.stringify(payload) }),
+  toggleCategoryActive: (id, active) =>
+    request(`/categories/${id}/active?active=${active}`, { method: 'PUT' }),
   deleteCategory: (id) => request(`/categories/${id}`, { method: 'DELETE' }),
 
   listRules: () => request('/rules'),

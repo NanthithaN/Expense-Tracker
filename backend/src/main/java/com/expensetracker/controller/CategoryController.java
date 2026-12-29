@@ -35,6 +35,9 @@ public class CategoryController {
         if (principal.getRole() == Role.USER) {
             User user = userRepository.findById(principal.getId()).orElse(null);
             if (user != null && user.getAssignedCategory() != null) {
+                if (!user.getAssignedCategory().isActive()) {
+                    return ResponseEntity.ok(List.of());
+                }
                 return ResponseEntity.ok(categoryService.listSubCategories(user.getAssignedCategory().getId()));
             }
             return ResponseEntity.ok(List.of());
@@ -59,6 +62,16 @@ public class CategoryController {
             @Valid @RequestBody CategoryRequest request
     ) {
         return ResponseEntity.ok(categoryService.update(principal.getId(), id, request));
+    }
+
+    @PutMapping("/{id}/active")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<CategoryResponse> setActive(
+            @AuthenticationPrincipal CustomUserDetails principal,
+            @PathVariable Long id,
+            @RequestParam boolean active
+    ) {
+        return ResponseEntity.ok(categoryService.setActive(principal.getId(), id, active));
     }
 
     @DeleteMapping("/{id}")

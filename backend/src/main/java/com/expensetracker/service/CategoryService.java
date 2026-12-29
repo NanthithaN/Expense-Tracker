@@ -47,6 +47,7 @@ public class CategoryService {
     @Transactional(readOnly = true)
     public List<CategoryResponse> listSubCategories(Long parentId) {
         return categoryRepository.findByParentIdOrderByNameAsc(parentId).stream()
+                .filter(Category::isActive)
                 .map(this::toResponse)
                 .toList();
     }
@@ -95,10 +96,24 @@ public class CategoryService {
     @Transactional
     public void delete(Long ownerId, Long id) {
         Category category = findOwnedCategory(ownerId, id);
-        if (expenseRepository.existsByCategoryId(id) || ruleRepository.existsByCategoryId(id)) {
-            throw new ConflictException("Category is in use by existing expenses or rules");
+        if (expenseRepository.existsByCategoryIdAndApprovedTrue(id) || ruleRepository.existsByCategoryId(id)) {
+            throw new ConflictException(
+                    "Cannot permanently delete category because it is associated with an approved expense or rule. Deactivate it instead."
+            );
+        }
+        if (expenseRepository.existsByCategoryId(id)) {
+            throw new ConflictException(
+                    "Category is in use by existing expenses. Deactivate it instead to preserve historical records."
+            );
         }
         categoryRepository.delete(category);
+    }
+
+    @Transactional
+    public CategoryResponse setActive(Long ownerId, Long id, boolean active) {
+        Category category = findOwnedCategory(ownerId, id);
+        category.setActive(active);
+        return toResponse(categoryRepository.save(category));
     }
 
     @Transactional(readOnly = true)
@@ -123,7 +138,8 @@ public class CategoryService {
                 c.getName(),
                 c.getColor(),
                 parent != null ? parent.getId() : null,
-                parent != null ? parent.getName() : null
+                parent != null ? parent.getName() : null,
+                c.isActive()
         );
     }
 }

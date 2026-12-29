@@ -25,6 +25,7 @@ public final class CategoryDtos {
             String name,
             String color,
             Long parentId,
-            String parentName
+            String parentName,
+            boolean active
     ) {}
 }

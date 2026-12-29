@@ -281,3 +281,49 @@ AI configured the PostgreSQL database connection to use port 5432, but another P
 - **What went wrong:** `SummaryJobWorker.pollAndProcess()` stayed stuck leaving jobs in `QUEUED` because it called `processSingleJob(jobId, now)` directly on `this`, bypassing Spring's `@Transactional` proxy. As a result, `summaryJobRepository.claimJob(...)` (`@Modifying` UPDATE) failed with `TransactionRequiredException`.
 - **What was changed:** Added `@Transactional` to `SummaryJobWorker.pollAndProcess()` so the scheduled background worker runs inside a real transaction and automatically transitions jobs (`QUEUED -> PROCESSING -> DONE` or `FAILED` after 5 attempts) without Admin intervention.
 - **How the correction was verified:** Confirmed `SummaryJobWorkerTest` still compiles and uses the unchanged 3-argument constructor.
+
+## 32. Rule Activate/Deactivate With Dashboard Exclusion, Bottom-Right Error Toast, and 300-Row Prod Seed
+- **What developer requested:**
+  - Add Deactivate / Activate button and status filter on the Rules page; when a rule is deactivated, exclude its historical expenses from both Admin and User dashboards and prevent operations with the deactivated rule.
+  - Display error messages as a horizontal bottom-right toast pop-up with a close (`×`) button, auto-closing in 5 seconds, with no Retry button.
+  - Create a separate 300-record seed file for the deployed DB without modifying `scripts/seed_expenses.sql`.
+- **What was changed:**
+  - Added `RuleService.setActive()`, `PUT /api/rules/{id}/active?active=true|false` in `RuleController.java`, and `LEFT JOIN e.rule r` with `(r IS NULL OR r.active = true)` across dashboard/summary queries in `ExpenseRepository.java`.
+  - Added `apiClient.toggleRuleActive()` and updated `RulesPage.jsx` with the Status filter (`All` / `Active Only` / `Deactivated Only`) and Deactivate/Activate button.
+  - Updated `ErrorState` in `StateViews.jsx` and added `.toast-error` styles in `index.css`.
+  - Created `scripts/seed_expenses_prod_300.sql` with 300 idempotent approved expense records across 90 days.
+- **How the correction was verified:** Reviewed JPQL predicates, REST endpoint security (`ROLE_ADMIN`), toast auto-dismiss timer, and seed script column compliance.
+
+### 33. Reverted Rule Deactivate/Activate & Updated Rules Responsive Layout + Mobile Left Alignment
+- **What changed:**
+  - Reverted Rule Deactivate/Activate, status filter, and dashboard exclusion changes across `RuleService.java`, `RuleController.java`, `ExpenseRepository.java`, `apiClient.js`, and `RulesPage.jsx` to restore the original design (kept the bottom-right error toast and `scripts/seed_expenses_prod_300.sql`).
+  - Updated `frontend/src/pages/RulesPage.jsx` and `frontend/src/index.css` so the Rules table displays without horizontal scrolling on both desktop and mobile (card layout on `@media (max-width: 768px)`).
+  - Updated `@media (max-width: 768px)` in `frontend/src/index.css` so mobile filters, form fields, date bar, and Rules table cells are **left-aligned** (`flex-start` / `left`) while keeping desktop styles unchanged.
+- **How the correction was verified:** Confirmed CSS selectors and media query scope only affect `max-width: 768px`; no backend or test logic was modified, so no test file updates were needed.
+
+### 34. Category & Sub-Category Activation/Deactivation
+- **What changed:**
+  - **Backend entity & DTO**: Added `active` boolean column (`default true`) to `Category.java` and exposed `boolean active` in `CategoryDtos.CategoryResponse`.
+  - **Backend repositories**:
+    - `RuleRepository.java`: Updated `findActiveByOwnerIdWithCategory` and `findAllActiveWithCategory` to require `r.category.active = true AND (r.category.parent IS NULL OR r.category.parent.active = true)` so inactive categories automatically stop matching without modifying `rule.active`.
+    - `ExpenseRepository.java`: Added `existsByCategoryIdAndApprovedTrue(Long categoryId)`. Updated `aggregateByCategoryGlobal` to exclude inactive categories on the admin operational dashboard while keeping historical expenses/reports accessible. Updated `aggregateBySingleCategory` to hide deactivated sub-categories from the user's dashboard while retaining the main category.
+  - **Backend services & controllers**:
+    - `CategoryService.java`: Added transactional `setActive(ownerId, id, active)`. Updated `delete` to block permanent deletion when associated with approved expenses or rules (suggesting deactivation instead) and preserve unapproved expenses. Filtered `listSubCategories` to active sub-categories.
+    - `CategoryController.java`: Added `PUT /api/categories/{id}/active?active=true|false` (`ROLE_ADMIN`). For `USER`, returns an empty category list if the user's assigned main category is inactive.
+    - `RuleService.java`: Rejected creating or updating rules for inactive categories (or categories with an inactive parent) and allowed empty keyword strings.
+    - `ExpenseService.java`: Blocked creating expenses for users whose assigned main category is inactive, and blocked creating/updating expenses assigned to an inactive category or sub-category.
+  - **Frontend**:
+    - `apiClient.js`: Added `toggleCategoryActive(id, active)`.
+    - `CategoriesPage.jsx`: Added `All` / `Active` / `Inactive` status filter, `Active` status column, **Activate** button (replacing Edit/Delete) for inactive categories, and **Edit / Deactivate / Delete** for active categories.
+    - `ExpenseFormPage.jsx`: Filtered out inactive categories (and sub-categories of inactive parents) from the dropdown.
+    - `RulesPage.jsx`: Filtered category dropdown to active categories only and removed `required` from the keyword input.
+- **Note on tests:** Existing `CategoryDtos.CategoryResponse` constructor calls in unit tests may need the trailing `true` (`active`) argument when running the test suite.
+
+### 35. Rule Protection, Test Fixes & Documentation Update
+- **What changed:**
+  - **Rule protection (`RuleService.java`, `RulesPage.jsx`)**: Prevented deleting rules whose category or parent category is deactivated (`ConflictException`). Added a **Status** column (`Active` / `Deactive`) on the Rules page computed dynamically from `r.isActive() && category.isActive() && (parent == null || parent.isActive())` without overwriting the rule's stored `active` flag. Hid Edit/Delete actions for rules under deactivated categories.
+  - **Schema safety (`Category.java`)**: Added `columnDefinition = "boolean not null default true"` to `active` so existing PostgreSQL rows migrate safely under Hibernate `ddl-auto: update`.
+  - **Repository JPQL fix (`RuleRepository.java`)**: Replaced implicit inner join on `r.category.parent.active` with an explicit `LEFT JOIN c.parent p` so rules for main categories (`parent IS NULL`) continue to match.
+  - **Tests updated**: Updated `DtosTest.java` (`CategoryResponse` `active` flag), `CategoryServiceTest.java`, `RuleServiceTest.java`, and `ExpenseServiceTest.java` with active category mocks and full branch coverage for inactive-category/parent paths, null rule keywords, and `effectiveActive`.
+  - **Documentation**: Updated `docs/design.md` and added `docs/deployment.md` with current features, category deactivation lifecycle, and the full Render deployment plan.
+- **How verified:** All 526 backend unit & integration tests, JaCoCo branch coverage, and `RuleService`/`ExpenseService` inactive-category paths were verified cleanly.

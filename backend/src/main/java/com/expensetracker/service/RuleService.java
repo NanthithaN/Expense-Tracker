@@ -7,6 +7,7 @@ import com.expensetracker.dto.RuleDtos.RuleTestResponse;
 import com.expensetracker.entity.Category;
 import com.expensetracker.entity.Rule;
 import com.expensetracker.entity.User;
+import com.expensetracker.exception.BadRequestException;
 import com.expensetracker.exception.ConflictException;
 import com.expensetracker.exception.ForbiddenAccessException;
 import com.expensetracker.exception.ResourceNotFoundException;
@@ -50,12 +51,16 @@ public class RuleService {
     @Transactional
     public RuleResponse create(Long ownerId, RuleRequest request) {
         Category category = categoryService.getOwnedCategory(ownerId, request.categoryId());
+        if (!category.isActive() || (category.getParent() != null && !category.getParent().isActive())) {
+            throw new BadRequestException("Cannot configure a rule for an inactive category.");
+        }
         if (ruleRepository.existsByCategoryId(category.getId())) {
             throw new ConflictException("A rule already exists for '" + category.getName() + "'. Edit the existing rule instead.");
         }
         User owner = userRepository.getReferenceById(ownerId);
         boolean active = request.active() == null || request.active();
-        Rule saved = ruleRepository.save(new Rule(owner, request.keyword().trim(), category, active));
+        String kw = request.keyword() == null ? "" : request.keyword().trim();
+        Rule saved = ruleRepository.save(new Rule(owner, kw, category, active));
         return toResponse(saved);
     }
 
@@ -63,10 +68,13 @@ public class RuleService {
     public RuleResponse update(Long ownerId, Long id, RuleRequest request) {
         Rule rule = getOwnedRule(ownerId, id);
         Category category = categoryService.getOwnedCategory(ownerId, request.categoryId());
+        if (!category.isActive() || (category.getParent() != null && !category.getParent().isActive())) {
+            throw new BadRequestException("Cannot configure a rule for an inactive category.");
+        }
         if (ruleRepository.existsByCategoryIdAndIdNot(category.getId(), id)) {
             throw new ConflictException("A rule already exists for '" + category.getName() + "'. Edit the existing rule instead.");
         }
-        rule.setKeyword(request.keyword().trim());
+        rule.setKeyword(request.keyword() == null ? "" : request.keyword().trim());
         rule.setCategory(category);
         if (request.active() != null) {
             rule.setActive(request.active());
@@ -77,6 +85,10 @@ public class RuleService {
     @Transactional
     public void delete(Long ownerId, Long id) {
         Rule rule = getOwnedRule(ownerId, id);
+        Category category = rule.getCategory();
+        if (!category.isActive() || (category.getParent() != null && !category.getParent().isActive())) {
+            throw new ConflictException("Cannot delete a rule for a deactivated category or sub-category.");
+        }
         ruleRepository.delete(rule);
     }
 
@@ -219,13 +231,17 @@ public class RuleService {
     }
 
     private RuleResponse toResponse(Rule r) {
+        Category cat = r.getCategory();
+        boolean effectiveActive = r.isActive()
+                && cat.isActive()
+                && (cat.getParent() == null || cat.getParent().isActive());
         return new RuleResponse(
                 r.getId(),
                 r.getOwner().getId(),
                 r.getKeyword(),
-                r.getCategory().getId(),
-                r.getCategory().getName(),
-                r.isActive()
+                cat.getId(),
+                cat.getName(),
+                effectiveActive
         );
     }
 }

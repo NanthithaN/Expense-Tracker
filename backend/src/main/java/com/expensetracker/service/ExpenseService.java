@@ -59,6 +59,11 @@ public class ExpenseService {
     public ExpenseResponse create(Long ownerId, ExpenseRequest request) {
         BigDecimal normalizedAmount = normalizeAmount(request.amount());
         User owner = userRepository.getReferenceById(ownerId);
+        User fullOwner = userRepository.findById(ownerId).orElse(owner);
+        Category assigned = fullOwner.getAssignedCategory();
+        if (fullOwner.getRole() != Role.ADMIN && assigned != null && !assigned.isActive()) {
+            throw new ConflictException("Your assigned main category is inactive. Add Expense is disabled.");
+        }
 
         Category category = null;
         CategorySource setBy;
@@ -66,10 +71,11 @@ public class ExpenseService {
 
         if (request.categoryId() != null) {
             category = resolveAllowedCategory(ownerId, request.categoryId());
+            if (!category.isActive() || (category.getParent() != null && !category.getParent().isActive())) {
+                throw new BadRequestException("Cannot add an expense to an inactive category.");
+            }
             setBy = CategorySource.USER;
         } else {
-            User fullOwner = userRepository.findById(ownerId).orElse(owner);
-            Category assigned = fullOwner.getAssignedCategory();
             List<Rule> activeRules = ruleRepository.findAllActiveWithCategory();
             if (assigned != null) {
                 Long assignedId = assigned.getId();
@@ -195,6 +201,9 @@ public class ExpenseService {
 
         if (request.categoryId() != null) {
             Category category = resolveAllowedCategory(ownerId, request.categoryId());
+            if (!category.isActive() || (category.getParent() != null && !category.getParent().isActive())) {
+                throw new BadRequestException("Cannot assign an expense to an inactive category.");
+            }
             expense.setCategory(category);
             expense.setSetBy(CategorySource.USER);
             expense.setRule(null);

@@ -213,16 +213,52 @@ body { margin: 0; background: #0b0f1a; color: #f1f5f9; }
 .table th, .table td { text-align: left; padding: 0.65rem; border-bottom: 1px solid #1f2937; white-space: nowrap; }
 .table th { color: #94a3b8; font-weight: 600; font-size: 0.85rem; }
 
+.rules-table { min-width: 0; table-layout: fixed; }
+.rules-table td, .rules-table th { white-space: normal; word-break: break-word; overflow-wrap: anywhere; }
+.rules-keywords { line-height: 1.4; }
+
 @media (max-width: 768px) {
   .container { padding: 0 0.75rem; margin: 1rem auto; }
   .card { padding: 0.9rem; border-radius: 12px; }
-  .dash-date-bar { width: 100%; flex-wrap: wrap; }
-  .dash-date-bar input { flex: 1; min-width: 120px; }
+  .dash-date-bar { width: 100%; flex-wrap: wrap; justify-content: flex-start; }
+  .dash-date-bar input { flex: 1; min-width: 120px; text-align: left; }
   .stat-grid { grid-template-columns: 1fr; }
   .dash-charts-grid { grid-template-columns: 1fr; }
   .form-row { flex-direction: column; align-items: stretch; }
-  .field { min-width: 100%; }
+  .field { width: 100%; min-width: 0; align-items: flex-start; text-align: left; }
+  .field label { text-align: left; width: 100%; }
+  .field input, .field select { text-align: left; width: 100%; }
   .stat-value { font-size: 1.35rem; }
+
+  /* Mobile card layout for Rules (no horizontal scroll) */
+  .rules-card { overflow-x: visible; }
+  .rules-table, .rules-table tbody, .rules-table tr, .rules-table td { display: block; width: 100%; }
+  .rules-table thead { display: none; }
+  .rules-table tr {
+    border: 1px solid #1f2937;
+    border-radius: 10px;
+    padding: 0.75rem;
+    margin-bottom: 0.75rem;
+    background: #0f172a;
+  }
+  .rules-table td {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 0.75rem;
+    padding: 0.35rem 0;
+    border-bottom: 1px solid #1e293b;
+    text-align: left;
+  }
+  .rules-table td:last-child { border-bottom: none; justify-content: space-between; align-items: center; }
+  .rules-table td::before {
+    content: attr(data-label);
+    color: #94a3b8;
+    font-weight: 600;
+    font-size: 0.8rem;
+    text-align: left;
+    flex-shrink: 0;
+  }
 }
 
 .btn {
@@ -262,6 +298,34 @@ input, select {
 .badge { padding: 0.15rem 0.55rem; border-radius: 999px; font-size: 0.75rem; font-weight: 600; background: #1e293b; color: #e2e8f0; }
 .state-box { padding: 1rem; text-align: center; background: #111827; border-radius: 10px; border: 1px solid #1f2937; }
 .error-box { border-color: #7f1d1d; background: #2a1215; color: #fca5a5; }
+.toast-error {
+  position: fixed;
+  bottom: 1.25rem;
+  right: 1.25rem;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  max-width: min(460px, calc(100vw - 2rem));
+  padding: 0.75rem 1rem;
+  border-radius: 10px;
+  border: 1px solid #991b1b;
+  background: #2a1215;
+  color: #fecaca;
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.55);
+  font-size: 0.9rem;
+}
+.toast-message { flex: 1; }
+.toast-close {
+  background: transparent;
+  border: none;
+  color: #fecaca;
+  font-size: 1.25rem;
+  line-height: 1;
+  cursor: pointer;
+  padding: 0 0.25rem;
+}
+.toast-close:hover { color: #ffffff; }
 .muted { color: #94a3b8; }
 .pagination { display: flex; justify-content: flex-end; gap: 0.5rem; margin-top: 1rem; }
 .login-page { min-height: 100vh; display: grid; place-items: center; padding: 1rem; background: #0b0f1a; }
