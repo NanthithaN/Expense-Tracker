@@ -35,7 +35,7 @@ No Flyway/Liquibase is used; Hibernate manages schema per environment (`update` 
 | Table | Purpose | Key Columns |
 |---|---|---|
 | `users` | Accounts & roles | `id`, `name`, `email` (unique), `password` (BCrypt), `role` (`ADMIN`/`USER`), `assigned_category_id` (FK → `category.id`), `created_at` |
-| `category` | Main & sub-categories | `id`, `owner_id` (FK → `users.id`), `name`, `color`, `parent_id` (FK → `category.id`, null for main) |
+| `category` | Main & sub-categories | `id`, `owner_id` (FK → `users.id`), `name`, `color`, `parent_id` (FK → `category.id`, null for main), `active` (boolean, default `true`) |
 | `rule` | Comma-separated keyword rules | `id`, `owner_id`, `keyword` (500 chars), `category_id` (1 rule per category/sub-category), `active` |
 | `expense` | Expense ledger (`NUMERIC(12,2)`) | `id`, `owner_id`, `description`, `amount`, `currency` (`INR`), `spent_on`, `category_id`, `set_by` (`RULE`/`USER`), `rule_id`, `approved`, `created_at` |
 | `summary_job` | Persistent async job queue | `id`, `owner_id`, `period_from`, `period_to`, `delivery`, `status`, `file_key`, `last_error`, `error_history`, `attempt_count`, `next_attempt_at`, `locked_by`, `locked_until`, `created_at`, `finished_at` |
@@ -56,8 +56,8 @@ No Flyway/Liquibase is used; Hibernate manages schema per environment (`update` 
 - **Public**: `GET /actuator/health`, `POST /api/auth/login`, `POST /api/auth/register`
 - **Dashboard**: `GET /api/dashboard?fromDate=&toDate=` (Admin: global approved-only + income/savings/HIGH-LOW; User: assigned category & sub-categories)
 - **Expenses**: `POST /api/expenses` (`201`), `GET /api/expenses` (filters: `fromDate`, `toDate`, `categoryId`, `userName`, `approved`, `minAmount`, `maxAmount`, `search`, cursor pagination), `GET/PUT/DELETE /api/expenses/{id}`, `PUT /api/expenses/{id}/approve?approved=true|false` (Admin)
-- **Categories**: `GET /api/categories` (User receives sub-categories of assigned category; Admin receives all), `POST/PUT/DELETE /api/categories` (Admin only; blocks converting assigned main category to sub-category)
-- **Rules**: `GET /api/rules`, `POST/PUT/DELETE /api/rules` (Admin only, 1 rule per category/sub-category), `POST /api/rules/test`
+- **Categories**: `GET /api/categories` (User receives active sub-categories of assigned active main category; Admin receives all), `POST/PUT/DELETE /api/categories` (Admin only; blocks converting assigned main category to sub-category; blocks deleting categories linked to expenses or rules), `PUT /api/categories/{id}/active?active=true|false` (Admin activate/deactivate; preserves historical expenses and rule records)
+- **Rules**: `GET /api/rules` (computes effective `Active`/`Deactive` status from rule + category + parent status without overwriting `rule.active`), `POST/PUT/DELETE /api/rules` (Admin only, 1 rule per category/sub-category; rejects creating/editing rules for inactive categories; blocks deleting rules under deactivated categories; allows empty keyword config), `POST /api/rules/test`
 - **Summaries**: `POST /api/summaries` (`202`), `GET /api/summaries`, `GET /api/summaries/{id}`, `GET /api/summaries/{id}/download`
 - **Admin**: `GET/POST/PUT/DELETE /api/admin/users` (main-category assignment & safe deletion guard), `GET/PUT /api/admin/income`, `GET /api/admin/jobs`, `GET /api/admin/jobs/{id}`, `POST /api/admin/jobs/{id}/retry`
 

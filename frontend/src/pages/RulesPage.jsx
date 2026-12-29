@@ -15,9 +15,10 @@ export default function RulesPage() {
     setLoading(true);
     try {
       const [r, c] = await Promise.all([apiClient.listRules(), apiClient.listCategories()]);
+      const activeCats = c.filter((cat) => cat.active !== false);
       setRules(r);
-      setCategories(c);
-      if (!categoryId && c.length > 0) setCategoryId(String(c[0].id));
+      setCategories(activeCats);
+      if (!categoryId && activeCats.length > 0) setCategoryId(String(activeCats[0].id));
     } catch (err) {
       setError(err.message);
     } finally {
@@ -79,7 +80,6 @@ export default function RulesPage() {
             value={keyword}
             onChange={(e) => setKeyword(e.target.value)}
             placeholder="dinner, breakfast, lunch, snack, zomato"
-            required
           />
         </div>
         <div className="field">
@@ -97,20 +97,31 @@ export default function RulesPage() {
           </button>
         )}
       </form>
-      {error && <ErrorState message={error} onRetry={load} />}
+      {error && <ErrorState message={error} onClose={() => setError('')} />}
       {loading ? <LoadingState /> : rules.length === 0 ? <EmptyState message="No rules configured." /> : (
-        <div className="card">
-          <table className="table">
-            <thead><tr><th>Keywords</th><th>Category</th><th>Active</th><th>Actions</th></tr></thead>
+        <div className="card rules-card">
+          <table className="table rules-table">
+            <thead><tr><th>Keywords</th><th>Category</th><th>Status</th><th>Actions</th></tr></thead>
             <tbody>
               {rules.map((r) => (
                 <tr key={r.id}>
-                  <td>{r.keyword}</td>
-                  <td>{r.categoryName}</td>
-                  <td>{r.active ? 'Yes' : 'No'}</td>
-                  <td>
-                    <button className="btn btn-secondary" onClick={() => handleEdit(r)}>Edit</button>{' '}
-                    <button className="btn btn-danger" onClick={() => handleDelete(r.id)}>Delete</button>
+                  <td data-label="Keywords" className="rules-keywords">{r.keyword}</td>
+                  <td data-label="Category">{r.categoryName}</td>
+                  <td data-label="Status">
+                    <span className={`status-pill ${r.active ? 'status-low' : 'status-high'}`}>
+                      {r.active ? 'Active' : 'Deactive'}
+                    </span>
+                  </td>
+                  <td data-label="Actions">
+                    <div className="action-btn-group">
+                      {r.active && (
+                        <>
+                          <button className="btn btn-secondary action-btn" onClick={() => handleEdit(r)}>Edit</button>
+                          <button className="btn btn-danger action-btn" onClick={() => handleDelete(r.id)}>Delete</button>
+                        </>
+                      )}
+                      {!r.active && <span className="muted">Category deactivated</span>}
+                    </div>
                   </td>
                 </tr>
               ))}

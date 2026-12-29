@@ -849,6 +849,8 @@ class RuleServiceTest {
                     return name;
                 case "getParent":
                     return parent;
+                case "isActive":
+                    return true;
                 default:
                     return org.mockito.Answers.RETURNS_DEFAULTS.answer(invocation);
             }
@@ -881,5 +883,84 @@ class RuleServiceTest {
                     return org.mockito.Answers.RETURNS_DEFAULTS.answer(invocation);
             }
         });
+    }
+
+    @Test
+    void createUpdateDeleteAndListCoverInactiveCategoryBranchesTest() {
+        Category inactiveCat = mock(Category.class, inv -> switch (inv.getMethod().getName()) {
+            case "getId" -> 99L;
+            case "getName" -> "Old";
+            case "getParent" -> null;
+            case "isActive" -> false;
+            default -> org.mockito.Answers.RETURNS_DEFAULTS.answer(inv);
+        });
+        Category activeSubWithInactiveParent = mock(Category.class, inv -> switch (inv.getMethod().getName()) {
+            case "getId" -> 100L;
+            case "getName" -> "SubOld";
+            case "getParent" -> inactiveCat;
+            case "isActive" -> true;
+            default -> org.mockito.Answers.RETURNS_DEFAULTS.answer(inv);
+        });
+        Category activeSubWithActiveParent = mock(Category.class, inv -> switch (inv.getMethod().getName()) {
+            case "getId" -> 101L;
+            case "getName" -> "SubActive";
+            case "getParent" -> category;
+            case "isActive" -> true;
+            default -> org.mockito.Answers.RETURNS_DEFAULTS.answer(inv);
+        });
+
+        // create: inactive category and inactive parent
+        when(categoryService.getOwnedCategory(ownerId, 99L)).thenReturn(inactiveCat);
+        assertThrows(com.expensetracker.exception.BadRequestException.class,
+                () -> ruleService.create(ownerId, new RuleRequest("x", 99L, true)));
+
+        when(categoryService.getOwnedCategory(ownerId, 100L)).thenReturn(activeSubWithInactiveParent);
+        assertThrows(com.expensetracker.exception.BadRequestException.class,
+                () -> ruleService.create(ownerId, new RuleRequest("x", 100L, true)));
+
+        // create: active sub-category with active parent and null keyword
+        when(categoryService.getOwnedCategory(ownerId, 101L)).thenReturn(activeSubWithActiveParent);
+        when(ruleRepository.existsByCategoryId(101L)).thenReturn(false);
+        when(userRepository.getReferenceById(ownerId)).thenReturn(owner);
+        when(ruleRepository.save(any(Rule.class))).thenAnswer(inv -> inv.getArgument(0));
+        RuleResponse created = ruleService.create(ownerId, new RuleRequest(null, 101L, true));
+        assertEquals("", created.keyword());
+        assertTrue(created.active());
+
+        // update: inactive category and inactive parent
+        Rule existingRule = mockRule(ruleId, ownerId, "old", category, true);
+        when(ruleRepository.findByIdWithCategory(ruleId)).thenReturn(Optional.of(existingRule));
+        assertThrows(com.expensetracker.exception.BadRequestException.class,
+                () -> ruleService.update(ownerId, ruleId, new RuleRequest("x", 99L, true)));
+        assertThrows(com.expensetracker.exception.BadRequestException.class,
+                () -> ruleService.update(ownerId, ruleId, new RuleRequest("x", 100L, true)));
+
+        // update: active sub-category with active parent and null keyword
+        when(ruleRepository.existsByCategoryIdAndIdNot(101L, ruleId)).thenReturn(false);
+        RuleResponse updated = ruleService.update(ownerId, ruleId, new RuleRequest(null, 101L, true));
+        assertNotNull(updated);
+
+        // delete: inactive category and inactive parent
+        Rule ruleInactiveCat = mockRule(201L, ownerId, "a", inactiveCat, true);
+        Rule ruleInactiveParent = mockRule(202L, ownerId, "b", activeSubWithInactiveParent, true);
+        Rule ruleActiveSub = mockRule(203L, ownerId, "c", activeSubWithActiveParent, true);
+        when(ruleRepository.findByIdWithCategory(201L)).thenReturn(Optional.of(ruleInactiveCat));
+        when(ruleRepository.findByIdWithCategory(202L)).thenReturn(Optional.of(ruleInactiveParent));
+        when(ruleRepository.findByIdWithCategory(203L)).thenReturn(Optional.of(ruleActiveSub));
+
+        assertThrows(ConflictException.class, () -> ruleService.delete(ownerId, 201L));
+        assertThrows(ConflictException.class, () -> ruleService.delete(ownerId, 202L));
+        ruleService.delete(ownerId, 203L);
+        verify(ruleRepository).delete(ruleActiveSub);
+
+        // list: effectiveActive branches
+        Rule ruleStoredInactive = mockRule(204L, ownerId, "d", category, false);
+        when(ruleRepository.findByOwnerIdWithCategory(ownerId))
+                .thenReturn(List.of(ruleInactiveCat, ruleInactiveParent, ruleActiveSub, ruleStoredInactive));
+        List<RuleResponse> list = ruleService.list(ownerId);
+        assertFalse(list.get(0).active());
+        assertFalse(list.get(1).active());
+        assertTrue(list.get(2).active());
+        assertFalse(list.get(3).active());
     }
 }

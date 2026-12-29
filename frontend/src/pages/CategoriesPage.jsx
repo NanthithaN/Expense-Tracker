@@ -9,10 +9,16 @@ export default function CategoriesPage() {
   const [parentId, setParentId] = useState('');
   const [editingId, setEditingId] = useState(null);
   const [editingIsMain, setEditingIsMain] = useState(false);
+  const [statusFilter, setStatusFilter] = useState('ALL');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
-  const mainCategories = categories.filter((c) => !c.parentId && c.id !== editingId);
+  const mainCategories = categories.filter((c) => !c.parentId && c.active !== false && c.id !== editingId);
+  const filteredCategories = categories.filter((c) => {
+    if (statusFilter === 'ACTIVE') return c.active !== false;
+    if (statusFilter === 'INACTIVE') return c.active === false;
+    return true;
+  });
 
   const load = async () => {
     setLoading(true);
@@ -71,6 +77,17 @@ export default function CategoriesPage() {
     setError('');
   };
 
+  const handleToggleActive = async (category) => {
+    const nextActive = category.active === false;
+    setError('');
+    try {
+      const updated = await apiClient.toggleCategoryActive(category.id, nextActive);
+      setCategories((prev) => prev.map((c) => (c.id === category.id ? updated : c)));
+    } catch (err) {
+      setError(err.message);
+    }
+  };
+
   const handleDelete = async (id) => {
     const previous = categories;
     setCategories((prev) => prev.filter((c) => c.id !== id));
@@ -119,21 +136,43 @@ export default function CategoriesPage() {
           Editing a <strong>main category</strong>: you can safely update its name and color. Converting it to a sub-category is blocked if users are assigned to it.
         </div>
       )}
-      {error && <ErrorState message={error} onRetry={load} />}
-      {loading ? <LoadingState /> : categories.length === 0 ? <EmptyState message="No categories yet." /> : (
+      <div className="card form-row">
+        <div className="field" style={{ maxWidth: 220 }}>
+          <label>Status Filter</label>
+          <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
+            <option value="ALL">All</option>
+            <option value="ACTIVE">Active</option>
+            <option value="INACTIVE">Inactive</option>
+          </select>
+        </div>
+      </div>
+      {error && <ErrorState message={error} onClose={() => setError('')} />}
+      {loading ? <LoadingState /> : filteredCategories.length === 0 ? <EmptyState message="No categories match the selected filter." /> : (
         <div className="card">
           <table className="table">
-            <thead><tr><th>Name</th><th>Type / Parent</th><th>Color</th><th>Actions</th></tr></thead>
+            <thead><tr><th>Name</th><th>Type / Parent</th><th>Color</th><th>Active</th><th>Actions</th></tr></thead>
             <tbody>
-              {categories.map((c) => (
+              {filteredCategories.map((c) => (
                 <tr key={c.id}>
                   <td>{c.name}</td>
                   <td>{c.parentName ? <span className="badge">{c.parentName} → Sub</span> : <span className="badge">Main</span>}</td>
                   <td><span className="badge" style={{ background: c.color, color: '#fff' }}>{c.color}</span></td>
                   <td>
+                    <span className={`status-pill ${c.active !== false ? 'status-low' : 'status-high'}`}>
+                      {c.active !== false ? 'Active' : 'Inactive'}
+                    </span>
+                  </td>
+                  <td>
                     <div className="action-btn-group">
-                      <button className="btn btn-secondary action-btn" onClick={() => handleEdit(c)}>Edit</button>
-                      <button className="btn btn-danger action-btn" onClick={() => handleDelete(c.id)}>Delete</button>
+                      {c.active !== false ? (
+                        <>
+                          <button className="btn btn-secondary action-btn" onClick={() => handleEdit(c)}>Edit</button>
+                          <button className="btn btn-secondary action-btn" onClick={() => handleToggleActive(c)}>Deactivate</button>
+                          <button className="btn btn-danger action-btn" onClick={() => handleDelete(c.id)}>Delete</button>
+                        </>
+                      ) : (
+                        <button className="btn btn-primary action-btn" onClick={() => handleToggleActive(c)}>Activate</button>
+                      )}
                     </div>
                   </td>
                 </tr>

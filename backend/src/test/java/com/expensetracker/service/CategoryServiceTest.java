@@ -115,6 +115,7 @@ class CategoryServiceTest {
     @Test
     void listSubCategoriesTest() {
         prepareResponseCategory(category, 2L);
+        when(category.isActive()).thenReturn(true);
 
         when(categoryRepository.findByParentIdOrderByNameAsc(1L))
                 .thenReturn(List.of(category));
@@ -468,6 +469,10 @@ class CategoryServiceTest {
         when(categoryRepository.findById(1L))
                 .thenReturn(Optional.of(category));
 
+        when(expenseRepository.existsByCategoryIdAndApprovedTrue(1L))
+                .thenReturn(false);
+        when(ruleRepository.existsByCategoryId(1L))
+                .thenReturn(false);
         when(expenseRepository.existsByCategoryId(1L))
                 .thenReturn(true);
 
@@ -476,7 +481,6 @@ class CategoryServiceTest {
                 () -> categoryService.delete(100L, 1L)
         );
 
-        verify(ruleRepository, never()).existsByCategoryId(anyLong());
         verify(categoryRepository, never()).delete(any(Category.class));
     }
 
@@ -488,7 +492,7 @@ class CategoryServiceTest {
         when(categoryRepository.findById(1L))
                 .thenReturn(Optional.of(category));
 
-        when(expenseRepository.existsByCategoryId(1L))
+        when(expenseRepository.existsByCategoryIdAndApprovedTrue(1L))
                 .thenReturn(false);
 
         when(ruleRepository.existsByCategoryId(1L))

@@ -1227,6 +1227,7 @@ class ExpenseServiceTest {
             case "getId" -> id;
             case "getName" -> name;
             case "getColor" -> color;
+            case "isActive" -> true;
             default -> RETURNS_DEFAULTS.answer(invocation);
         });
     }
@@ -1330,5 +1331,78 @@ class ExpenseServiceTest {
 
         ExpenseResponse updatedAdmin = expenseService.update(ownerId, 50L, new ExpenseRequest("ignored", new BigDecimal("20.00"), today, null), true);
         assertNotNull(updatedAdmin);
+    }
+
+    @Test
+    void createAndUpdateCoverInactiveCategoryBranchesTest() {
+        Category inactiveMain = mock(Category.class, inv -> switch (inv.getMethod().getName()) {
+            case "getId" -> 90L;
+            case "getName" -> "InactiveMain";
+            case "getColor" -> "#000000";
+            case "getParent" -> null;
+            case "isActive" -> false;
+            default -> RETURNS_DEFAULTS.answer(inv);
+        });
+        Category activeSubInactiveParent = mock(Category.class, inv -> switch (inv.getMethod().getName()) {
+            case "getId" -> 91L;
+            case "getName" -> "SubInactiveParent";
+            case "getColor" -> "#111111";
+            case "getParent" -> inactiveMain;
+            case "isActive" -> true;
+            default -> RETURNS_DEFAULTS.answer(inv);
+        });
+        Category activeSubActiveParent = mock(Category.class, inv -> switch (inv.getMethod().getName()) {
+            case "getId" -> 92L;
+            case "getName" -> "SubActiveParent";
+            case "getColor" -> "#222222";
+            case "getParent" -> category;
+            case "isActive" -> true;
+            default -> RETURNS_DEFAULTS.answer(inv);
+        });
+
+        // 1) create: USER with inactive assigned main category -> ConflictException
+        User userInactiveAssigned = mock(User.class, inv -> switch (inv.getMethod().getName()) {
+            case "getId" -> ownerId;
+            case "getRole" -> Role.USER;
+            case "getAssignedCategory" -> inactiveMain;
+            default -> RETURNS_DEFAULTS.answer(inv);
+        });
+        when(userRepository.getReferenceById(ownerId)).thenReturn(userInactiveAssigned);
+        when(userRepository.findById(ownerId)).thenReturn(Optional.of(userInactiveAssigned));
+        assertThrows(ConflictException.class,
+                () -> expenseService.create(ownerId, new ExpenseRequest("test", new BigDecimal("10.00"), today, null)));
+
+        // 2) create: ADMIN with inactive explicit category / inactive parent -> BadRequestException
+        User adminUser = mock(User.class, inv -> switch (inv.getMethod().getName()) {
+            case "getId" -> ownerId;
+            case "getRole" -> Role.ADMIN;
+            case "getAssignedCategory" -> inactiveMain;
+            default -> RETURNS_DEFAULTS.answer(inv);
+        });
+        when(userRepository.getReferenceById(ownerId)).thenReturn(adminUser);
+        when(userRepository.findById(ownerId)).thenReturn(Optional.of(adminUser));
+        when(categoryRepository.findById(90L)).thenReturn(Optional.of(inactiveMain));
+        when(categoryRepository.findById(91L)).thenReturn(Optional.of(activeSubInactiveParent));
+        when(categoryRepository.findById(92L)).thenReturn(Optional.of(activeSubActiveParent));
+
+        assertThrows(BadRequestException.class,
+                () -> expenseService.create(ownerId, new ExpenseRequest("test", new BigDecimal("10.00"), today, 90L)));
+        assertThrows(BadRequestException.class,
+                () -> expenseService.create(ownerId, new ExpenseRequest("test", new BigDecimal("10.00"), today, 91L)));
+
+        // 3) create: active sub-category with active parent succeeds
+        saveExpense();
+        ExpenseResponse created = expenseService.create(ownerId, new ExpenseRequest("ok", new BigDecimal("10.00"), today, 92L));
+        assertEquals(92L, created.categoryId());
+
+        // 4) update: non-admin with inactive category / inactive parent / active sub-category
+        Expense exp = mockExpense(70L, ownerId, category);
+        when(expenseRepository.findByIdWithCategory(70L)).thenReturn(Optional.of(exp));
+        assertThrows(BadRequestException.class,
+                () -> expenseService.update(ownerId, 70L, new ExpenseRequest("u", new BigDecimal("10.00"), today, 90L), false));
+        assertThrows(BadRequestException.class,
+                () -> expenseService.update(ownerId, 70L, new ExpenseRequest("u", new BigDecimal("10.00"), today, 91L), false));
+        ExpenseResponse updated = expenseService.update(ownerId, 70L, new ExpenseRequest("u", new BigDecimal("10.00"), today, 92L), false);
+        assertNotNull(updated);
     }
 }

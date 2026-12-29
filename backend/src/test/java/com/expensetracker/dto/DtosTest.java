@@ -121,7 +121,7 @@ class DtosTest {
 
         CategoryDtos.CategoryResponse response =
                 new CategoryDtos.CategoryResponse(
-                        1L, 2L, "Lunch", "#2563EB", 3L, "Food"
+                        1L, 2L, "Lunch", "#2563EB", 3L, "Food", true
                 );
 
         assertEquals(1L, response.id());
@@ -130,6 +130,7 @@ class DtosTest {
         assertEquals("#2563EB", response.color());
         assertEquals(3L, response.parentId());
         assertEquals("Food", response.parentName());
+        assertTrue(response.active());
     }
 
     @Test

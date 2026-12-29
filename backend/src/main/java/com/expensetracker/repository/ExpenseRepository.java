@@ -134,6 +134,7 @@ public interface ExpenseRepository extends JpaRepository<Expense, Long> {
     );
 
     boolean existsByCategoryId(Long categoryId);
+    boolean existsByCategoryIdAndApprovedTrue(Long categoryId);
 
     @Query("""
             SELECT COALESCE(SUM(e.amount), 0)
@@ -168,6 +169,7 @@ public interface ExpenseRepository extends JpaRepository<Expense, Long> {
             LEFT JOIN c.parent p
             WHERE e.approved = true
               AND e.spentOn BETWEEN :fromDate AND :toDate
+              AND (c IS NULL OR (c.active = true AND (p IS NULL OR p.active = true)))
             GROUP BY COALESCE(p.name, c.name, 'Uncategorized')
             ORDER BY SUM(e.amount) DESC
             """)
@@ -210,7 +212,7 @@ public interface ExpenseRepository extends JpaRepository<Expense, Long> {
                    COUNT(e) AS expenseCount
             FROM Expense e
             LEFT JOIN e.category c
-            WHERE (c.id = :categoryId OR c.parent.id = :categoryId)
+            WHERE (c.id = :categoryId OR (c.parent.id = :categoryId AND c.active = true))
               AND e.spentOn BETWEEN :fromDate AND :toDate
             GROUP BY COALESCE(c.name, 'Uncategorized')
             ORDER BY SUM(e.amount) DESC
