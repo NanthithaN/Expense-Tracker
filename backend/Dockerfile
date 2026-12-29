@@ -3,13 +3,12 @@ FROM maven:3.9.9-eclipse-temurin-21 AS build
 WORKDIR /app
 
 COPY pom.xml .
-RUN mvn -B dependency:go-offline
+RUN mkdir -p /root/.m2 && \
+    printf '<settings><mirrors><mirror><id>google-maven-central</id><mirrorOf>central</mirrorOf><url>https://maven-central.storage-download.googleapis.com/maven2/</url></mirror></mirrors></settings>' > /root/.m2/settings.xml && \
+    mvn -B -s /root/.m2/settings.xml dependency:go-offline
 
 COPY src ./src
-RUN mvn -B clean package -DskipTests \
-    -Dmaven.artifact.threads=2 \
-    -Dmaven.wagon.http.retryHandler.count=5 \
-    -Dhttp.keepAlive=false
+RUN mvn -B -s /root/.m2/settings.xml clean package -DskipTests
 
 # Stage 2: Run the JAR
 FROM eclipse-temurin:21-jre-alpine
