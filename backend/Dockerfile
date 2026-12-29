@@ -6,7 +6,10 @@ COPY pom.xml .
 RUN mvn -B dependency:go-offline
 
 COPY src ./src
-RUN mvn -B clean package -DskipTests
+RUN mvn -B clean package -DskipTests \
+    -Dmaven.artifact.threads=2 \
+    -Dmaven.wagon.http.retryHandler.count=5 \
+    -Dhttp.keepAlive=false
 
 # Stage 2: Run the JAR
 FROM eclipse-temurin:21-jre-alpine
