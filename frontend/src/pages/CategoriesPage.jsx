@@ -138,8 +138,8 @@ export default function CategoriesPage() {
       )}
       <div className="card form-row">
         <div className="field" style={{ maxWidth: 220 }}>
-          <label>Status Filter</label>
-          <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
+          <label htmlFor="category-status-filter">Status Filter</label>
+          <select id="category-status-filter" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
             <option value="ALL">All</option>
             <option value="ACTIVE">Active</option>
             <option value="INACTIVE">Inactive</option>

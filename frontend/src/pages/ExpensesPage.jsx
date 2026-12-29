@@ -101,16 +101,16 @@ export default function ExpensesPage() {
           <input type="date" value={toDate} onChange={(e) => { setCursor(null); setToDate(e.target.value); }} />
         </div>
         <div className="field">
-          <label>Min Amount</label>
-          <input type="number" step="0.01" min="0" placeholder="0.00" value={minAmount} onChange={(e) => { setCursor(null); setMinAmount(e.target.value); }} />
+          <label htmlFor="expense-min-amount">Min Amount</label>
+          <input id="expense-min-amount" type="number" step="0.01" min="0" placeholder="0.00" value={minAmount} onChange={(e) => { setCursor(null); setMinAmount(e.target.value); }} />
         </div>
         <div className="field">
-          <label>Max Amount</label>
-          <input type="number" step="0.01" min="0" placeholder="Any" value={maxAmount} onChange={(e) => { setCursor(null); setMaxAmount(e.target.value); }} />
+          <label htmlFor="expense-max-amount">Max Amount</label>
+          <input id="expense-max-amount" type="number" step="0.01" min="0" placeholder="Any" value={maxAmount} onChange={(e) => { setCursor(null); setMaxAmount(e.target.value); }} />
         </div>
         <div className="field">
-          <label>Description</label>
-          <input type="text" placeholder="Search text..." value={search} onChange={(e) => { setCursor(null); setSearch(e.target.value); }} />
+          <label htmlFor="expense-search">Description</label>
+          <input id="expense-search" type="text" placeholder="Search text..." value={search} onChange={(e) => { setCursor(null); setSearch(e.target.value); }} />
         </div>
         {isAdmin && (
           <>
@@ -131,8 +131,8 @@ export default function ExpensesPage() {
               />
             </div>
             <div className="field">
-              <label>Status</label>
-              <select value={approved} onChange={(e) => { setCursor(null); setApproved(e.target.value); }}>
+              <label htmlFor="expense-status-filter">Status</label>
+              <select id="expense-status-filter" value={approved} onChange={(e) => { setCursor(null); setApproved(e.target.value); }}>
                 <option value="">All Statuses</option>
                 <option value="false">Unapproved Only</option>
                 <option value="true">Approved Only</option>
