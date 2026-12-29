@@ -52,14 +52,73 @@ No Flyway/Liquibase is used; Hibernate manages schema per environment (`update` 
 - **DTO & Layered Architecture**: Controllers never expose JPA entities; all dependencies use constructor injection.
 - **Lazy Loading & N+1 Prevention**: All `@ManyToOne` mappings use `FetchType.LAZY`, paired with `JOIN FETCH` queries and DB-side aggregations (`SUM`, `COUNT`, `GROUP BY`).
 
-## 6. API Contracts Summary
-- **Public**: `GET /actuator/health`, `POST /api/auth/login`, `POST /api/auth/register`
-- **Dashboard**: `GET /api/dashboard?fromDate=&toDate=` (Admin: global approved-only + income/savings/HIGH-LOW; User: assigned category & sub-categories)
-- **Expenses**: `POST /api/expenses` (`201`), `GET /api/expenses` (filters: `fromDate`, `toDate`, `categoryId`, `userName`, `approved`, `minAmount`, `maxAmount`, `search`, cursor pagination), `GET/PUT/DELETE /api/expenses/{id}`, `PUT /api/expenses/{id}/approve?approved=true|false` (Admin)
-- **Categories**: `GET /api/categories` (User receives active sub-categories of assigned active main category; Admin receives all), `POST/PUT/DELETE /api/categories` (Admin only; blocks converting assigned main category to sub-category; blocks deleting categories linked to expenses or rules), `PUT /api/categories/{id}/active?active=true|false` (Admin activate/deactivate; preserves historical expenses and rule records)
-- **Rules**: `GET /api/rules` (computes effective `Active`/`Deactive` status from rule + category + parent status without overwriting `rule.active`), `POST/PUT/DELETE /api/rules` (Admin only, 1 rule per category/sub-category; rejects creating/editing rules for inactive categories; blocks deleting rules under deactivated categories; allows empty keyword config), `POST /api/rules/test`
-- **Summaries**: `POST /api/summaries` (`202`), `GET /api/summaries`, `GET /api/summaries/{id}`, `GET /api/summaries/{id}/download`
-- **Admin**: `GET/POST/PUT/DELETE /api/admin/users` (main-category assignment & safe deletion guard), `GET/PUT /api/admin/income`, `GET /api/admin/jobs`, `GET /api/admin/jobs/{id}`, `POST /api/admin/jobs/{id}/retry`
+## 6. Complete API Contracts
+All endpoints except `/actuator/health`, `/api/auth/login`, and `/api/auth/register` require `Authorization: Bearer <jwt>`.
+Global error format (`ApiErrorResponse`):
+```json
+{ "timestamp": "2026-12-29T10:00:00Z", "status": 400, "error": "Bad Request", "message": "Validation failed", "path": "/api/expenses", "fieldErrors": { "amount": "must be greater than 0" } }
+```
+
+### Auth & Health
+| Method | Path | Access | Request Body / Params | Success Response | Errors |
+|---|---|---|---|---|---|
+| `GET` | `/actuator/health` | Public | — | `200` `{"status":"UP","groups":["liveness","readiness"]}` | `503` |
+| `POST` | `/api/auth/register` | Public | `{ "name", "email", "password" }` | `201` `{ "token", "user": { "id", "name", "email", "role", "assignedCategoryId", "assignedCategoryName" } }` | `400`, `409` |
+| `POST` | `/api/auth/login` | Public | `{ "email", "password" }` | `200` `{ "token", "user": { "id", "name", "email", "role", "assignedCategoryId", "assignedCategoryName" } }` | `400`, `401` |
+
+### Dashboard
+| Method | Path | Access | Request Body / Params | Success Response | Errors |
+|---|---|---|---|---|---|
+| `GET` | `/api/dashboard` | Auth | `?fromDate=YYYY-MM-DD&toDate=YYYY-MM-DD` | `200` `{ "periodFrom", "periodTo", "totalSpending", "totalExpenses", "totalIncome", "netSavings", "savingsRate", "expenseStatus", "categoryName", "categoryBreakdown": [...], "topExpenses": [...] }` | `400`, `401` |
+
+### Expenses
+| Method | Path | Access | Request Body / Params | Success Response | Errors |
+|---|---|---|---|---|---|
+| `GET` | `/api/expenses` | Auth | `?fromDate&toDate&categoryId&userName&approved&minAmount&maxAmount&search&cursor&size` | `200` `{ "items": [ExpenseResponse], "nextCursor", "hasNext" }` | `400`, `401` |
+| `GET` | `/api/expenses/{id}` | Auth | Path `id` | `200` `ExpenseResponse` | `401`, `403`, `404` |
+| `POST` | `/api/expenses` | Auth | `{ "description", "amount", "spentOn", "categoryId" (optional) }` | `201` `ExpenseResponse` | `400`, `401`, `403`, `404`, `409` |
+| `PUT` | `/api/expenses/{id}` | Auth | `{ "description", "amount", "spentOn", "categoryId" (optional) }` | `200` `ExpenseResponse` | `400`, `401`, `403`, `404`, `409` |
+| `DELETE` | `/api/expenses/{id}` | Auth | Path `id` | `204` No Content | `401`, `403`, `404`, `409` |
+| `PUT` | `/api/expenses/{id}/approve` | `ADMIN` | `?approved=true\|false` | `200` `ExpenseResponse` | `401`, `403`, `404` |
+
+### Categories & Sub-Categories
+| Method | Path | Access | Request Body / Params | Success Response | Errors |
+|---|---|---|---|---|---|
+| `GET` | `/api/categories` | Auth | — | `200` `[{ "id", "ownerId", "name", "color", "parentId", "parentName", "active" }]` *(USER receives active sub-categories of assigned active main category)* | `401` |
+| `POST` | `/api/categories` | `ADMIN` | `{ "name", "color" (#RRGGBB), "parentId" (optional) }` | `201` `CategoryResponse` | `400`, `401`, `403`, `404`, `409` |
+| `PUT` | `/api/categories/{id}` | `ADMIN` | `{ "name", "color", "parentId" (optional) }` | `200` `CategoryResponse` | `400`, `401`, `403`, `404`, `409` |
+| `PUT` | `/api/categories/{id}/active` | `ADMIN` | `?active=true\|false` | `200` `CategoryResponse` | `401`, `403`, `404` |
+| `DELETE` | `/api/categories/{id}` | `ADMIN` | Path `id` | `204` No Content | `401`, `403`, `404`, `409` |
+
+### Rules
+| Method | Path | Access | Request Body / Params | Success Response | Errors |
+|---|---|---|---|---|---|
+| `GET` | `/api/rules` | Auth | — | `200` `[{ "id", "ownerId", "keyword", "categoryId", "categoryName", "active" }]` *(`active` reflects effective status of rule + category + parent)* | `401` |
+| `POST` | `/api/rules` | `ADMIN` | `{ "keyword" (comma-separated, optional), "categoryId", "active" }` | `201` `RuleResponse` | `400`, `401`, `403`, `404`, `409` |
+| `PUT` | `/api/rules/{id}` | `ADMIN` | `{ "keyword", "categoryId", "active" }` | `200` `RuleResponse` | `400`, `401`, `403`, `404`, `409` |
+| `DELETE` | `/api/rules/{id}` | `ADMIN` | Path `id` | `204` No Content | `401`, `403`, `404`, `409` |
+| `POST` | `/api/rules/test` | Auth | `{ "description", "keyword" (optional) }` | `200` `{ "matched", "ruleId", "matchedKeyword", "categoryId", "categoryName" }` | `400`, `401` |
+
+### Asynchronous Summaries
+| Method | Path | Access | Request Body / Params | Success Response | Errors |
+|---|---|---|---|---|---|
+| `POST` | `/api/summaries` | Auth | `{ "periodFrom", "periodTo", "delivery": "EMAIL"\|"CSV" }` | `202` `SummaryJobResponse` (`status: "QUEUED"`) | `400`, `401` |
+| `GET` | `/api/summaries` | Auth | — | `200` `[SummaryJobResponse]` | `401` |
+| `GET` | `/api/summaries/{id}` | Auth | Path `id` | `200` `SummaryJobResponse` | `401`, `403`, `404` |
+| `GET` | `/api/summaries/{id}/download` | Auth | Path `id` | `200` `text/csv` attachment | `401`, `403`, `404`, `409` |
+
+### Admin Management & Jobs (DLQ)
+| Method | Path | Access | Request Body / Params | Success Response | Errors |
+|---|---|---|---|---|---|
+| `GET` | `/api/admin/users` | `ADMIN` | — | `200` `[UserResponse]` | `401`, `403` |
+| `POST` | `/api/admin/users` | `ADMIN` | `{ "name", "email", "password", "role", "assignedCategoryId" }` | `201` `UserResponse` | `400`, `401`, `403`, `409` |
+| `PUT` | `/api/admin/users/{id}` | `ADMIN` | `{ "name", "email", "password", "role", "assignedCategoryId" }` | `200` `UserResponse` | `400`, `401`, `403`, `404`, `409` |
+| `DELETE` | `/api/admin/users/{id}` | `ADMIN` | Path `id` | `204` No Content | `401`, `403`, `404`, `409` |
+| `GET` | `/api/admin/income` | `ADMIN` | — | `200` `{ "totalIncome" }` | `401`, `403` |
+| `PUT` | `/api/admin/income` | `ADMIN` | `{ "totalIncome" }` | `200` `{ "totalIncome" }` | `400`, `401`, `403` |
+| `GET` | `/api/admin/jobs` | `ADMIN` | `?status=QUEUED\|PROCESSING\|DONE\|FAILED` | `200` `[SummaryJobResponse]` | `401`, `403` |
+| `GET` | `/api/admin/jobs/{id}` | `ADMIN` | Path `id` | `200` `SummaryJobResponse` | `401`, `403`, `404` |
+| `POST` | `/api/admin/jobs/{id}/retry` | `ADMIN` | Path `id` | `200` `SummaryJobResponse` (`status: "QUEUED"`) | `401`, `403`, `404`, `409` |
 
 ## 7. Security, Error Handling & Environment Config
 - Stateless JWT authentication via `Authorization: Bearer <token>`; CSRF disabled safely (no session cookies).
