@@ -51,7 +51,7 @@ jobs:
           ADMIN_PASSWORD: ${{ secrets.ADMIN_PASSWORD }}
 
       - name: Run PIT mutation testing (service layer)
-        run: mvn -B org.pitest:pitest-maven:mutationCoverage "-DargLine=" "-Dthreads=1" "-DjvmArgs=-Xmx1024m,-Dnet.bytebuddy.experimental=true"
+        run: mvn -B org.pitest:pitest-maven:mutationCoverage "-DparseSurefireArgLine=false" "-Dthreads=1" "-DjvmArgs=-Xmx1024m,-Dnet.bytebuddy.experimental=true"
         env:
           SPRING_PROFILES_ACTIVE: test
           TEST_DB_URL: jdbc:postgresql://localhost:5432/expense_tracker_test
