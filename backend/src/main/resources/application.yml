@@ -36,7 +36,7 @@ management:
 
 app:
   jwt:
-    secret: ${JWT_SECRET:AT5+iP1JCvJod3Cd2O7NDeXvmRjIjkqAQ+okW6CFyBw=}
+    secret: ${JWT_SECRET}
     expiration-ms: ${JWT_EXPIRATION_MS:86400000}
   storage:
     local-dir: ${STORAGE_LOCAL_DIR:./data/summaries}
