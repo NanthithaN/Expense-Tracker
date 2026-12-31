@@ -29,8 +29,6 @@ flowchart TB
     W -->|"5a. EMAIL delivery"| EMAIL
     W -->|"5b. CSV write (file_key)"| FS
     W -->|"6. Update DONE / retry backoff / FAILED"| Q
-    UI -.->|"GET /api/summaries/{id}/download"| API
-    API -.->|"Stream CSV"| FS
 ```
 
 ## 3. End-to-End Request Flow (Summary Generation)
