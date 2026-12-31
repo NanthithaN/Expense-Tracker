@@ -1,6 +1,6 @@
 # Expense Tracker & Summary
 
-A full-stack modular monolith for logging daily expenses in INR, auto-categorizing them with keyword rules across main and sub-categories, managing category activation/deactivation safely, enforcing approval workflows, and generating asynchronous period summaries via Email (Mailpit / SMTP) or invoice-style CSV downloads.
+A full-stack modular monolith for logging daily expenses in INR, auto-categorizing them with keyword rules across main and sub-categories, managing category activation/deactivation safely, enforcing approval workflows, and generating asynchronous period summaries via Email Mailpit or invoice-style CSV downloads.
 
 ## Prerequisites & Dependencies
 - **Java 21** (Eclipse Temurin recommended)
